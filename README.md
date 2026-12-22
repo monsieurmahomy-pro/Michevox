@@ -1,4 +1,4 @@
-﻿# Michevox
+# Michevox
 
 **Faites travailler WhatsApp pour vous.**
 
@@ -90,4 +90,3 @@ En local, le mode `slug.localhost` est supporté par le middleware.
 
 - **Couleur principale**: #25D366 (vert WhatsApp)
 - **Style**: Moderne, minimaliste, responsive
-

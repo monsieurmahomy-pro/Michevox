@@ -1,0 +1,23 @@
+﻿<svg width="200" height="60" viewBox="0 0 200 60" xmlns="http://www.w3.org/2000/svg">
+  <!-- Icon part - WhatsApp inspired but unique -->
+  <g>
+    <!-- Main circle with gradient effect -->
+    <defs>
+      <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style="stop-color:#25D366;stop-opacity:1" />
+        <stop offset="100%" style="stop-color:#128C7E;stop-opacity:1" />
+      </linearGradient>
+    </defs>
+    <circle cx="30" cy="30" r="25" fill="url(#logoGradient)"/>
+    <!-- Phone receiver icon -->
+    <path d="M 18 22 L 18 28 L 22 28 L 22 26 L 20 26 L 20 24 L 22 24 L 22 22 Z" fill="white" opacity="0.95"/>
+    <path d="M 22 20 L 22 30 L 28 30 L 28 28 L 26 28 L 26 22 L 28 22 L 28 20 Z" fill="white" opacity="0.95"/>
+    <path d="M 28 22 L 28 28 L 30 28 L 30 22 Z" fill="white" opacity="0.95"/>
+    <!-- Chat bubble accent -->
+    <circle cx="38" cy="22" r="4" fill="white" opacity="0.8"/>
+    <path d="M 34 22 Q 36 20 38 22 Q 36 24 34 22" fill="white" opacity="0.6"/>
+  </g>
+  <!-- Text part -->
+  <text x="65" y="38" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#1f2937">Michevox</text>
+</svg>
+

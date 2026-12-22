@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function GET(
+  _request: Request,
+  { params }: { params: { slug: string } }
+) {
+  const shop = await prisma.shop.findUnique({
+    where: { slug: params.slug.toLowerCase() },
+    include: {
+      categories: {
+        include: { children: { orderBy: { position: "asc" } } },
+        orderBy: { position: "asc" },
+      },
+      products: {
+        where: { isPublished: true },
+        include: {
+          images: { orderBy: { position: "asc" } },
+          tags: { include: { tag: true } },
+        },
+        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      },
+    },
+  });
+
+  if (!shop || !shop.isPublished || shop.isSuspended) {
+    return NextResponse.json(
+      { error: shop?.isSuspended ? "Boutique suspendue" : "Boutique introuvable" },
+      { status: 404 }
+    );
+  }
+
+  return NextResponse.json({ shop });
+}

@@ -1,0 +1,886 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── USERS & AUTH ──────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("user") // user | admin | agent | customer
+  subscriptionPlan String @default("free") // legacy: toujours "free" — revenu via commission ventes (5 %)
+  avatarUrl    String?
+  phone        String?
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  contacts     Contact[]
+  schedules    ScheduledMessage[]
+  shops        Shop[]
+  notes        ContactNote[]
+  activities   ActivityLog[]
+  chatMessages ChatMessage[]
+  quickReplies QuickReply[]
+  messageTemplates MessageTemplate[]
+  autoReplyRules AutoReplyRule[]
+  campaigns    Campaign[]
+  workflows    AutomationWorkflow[]
+  sendQuotas   WhatsAppSendQuota[]
+  aiSettings   AiSettings?
+  notifications AppNotification[]
+  passwordResetTokens PasswordResetToken[]
+  assignedContacts Contact[] @relation("ContactAssignee")
+  conversationAssignments ConversationAssignment[] @relation("AssignmentAssignee")
+  teamOwned      TeamMember[] @relation("TeamOwner")
+  teamMembership TeamMember?  @relation("TeamMemberUser")
+  shopCustomers  ShopCustomer[] @relation("ShopCustomers")
+  customerOrders ShopOrder[]  @relation("OrderCustomer")
+  refundRequests RefundRequest[] @relation("CustomerRefunds")
+  assignedShopTasks ShopTask[] @relation("AssignedShopTasks")
+  createdShopTasks  ShopTask[] @relation("CreatedShopTasks")
+  shopCertifications ShopCertification[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model TeamMember {
+  id          String    @id @default(cuid())
+  ownerId     String
+  userId      String?   @unique
+  email       String
+  name        String?
+  role        String    @default("agent") // agent | manager
+  permissions String    @default("messages,contacts,campaigns")
+  inviteToken String?   @unique
+  status      String    @default("pending") // pending | active | revoked
+  invitedAt   DateTime  @default(now())
+  joinedAt    DateTime?
+  owner       User      @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  user        User?     @relation("TeamMemberUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([ownerId, email])
+  @@index([inviteToken])
+  @@index([ownerId, status])
+}
+
+// ─── CRM ───────────────────────────────────────────────────────
+
+model Contact {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String
+  email        String?
+  group        String?
+  tags         String   @default("") // comma-separated tags
+  source       String   @default("manual") // manual | whatsapp | import | shop
+  stage        String   @default("new") // new | contacted | qualified | proposal | won | lost
+  score        Int      @default(0)
+  notes        String?
+  company      String?
+  city         String?
+  country      String?
+  lastContact  DateTime @default(now())
+  lastReadAt   DateTime?
+  shopId       String?
+  assignedToUserId String?
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop         Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  assignedTo   User?    @relation("ContactAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  schedules    ScheduledMessage[]
+  contactNotes ContactNote[]
+  chatMessages ChatMessage[]
+  assignment   ConversationAssignment?
+  campaignRecipients CampaignRecipient[]
+  shopCustomer ShopCustomer?
+  shopTasks    ShopTask[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, stage])
+  @@index([shopId])
+  @@index([assignedToUserId])
+}
+
+model ChatMessage {
+  id           String   @id @default(cuid())
+  contactId    String
+  userId       String
+  shopId       String?
+  direction    String // inbound | outbound
+  messageType  String   @default("text") // text | image | document | audio | video
+  body         String
+  mediaUrl     String?
+  mediaMimeType String?
+  mediaCaption String?
+  waMessageId  String?  @unique
+  channel      String   @default("whatsapp") // whatsapp | storefront
+  status       String   @default("received") // received | sent | delivered | read | failed
+  contact      Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop         Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+
+  @@index([contactId, createdAt])
+  @@index([userId, createdAt])
+  @@index([shopId, createdAt])
+}
+
+model ContactNote {
+  id        String   @id @default(cuid())
+  content   String
+  contactId String
+  userId    String
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([contactId])
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  type        String   // login | contact_created | order_placed | message_sent | shop_created
+  description String
+  metadata    String?  // JSON string
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ─── MESSAGING ─────────────────────────────────────────────────
+
+model ScheduledMessage {
+  id            String   @id @default(cuid())
+  title         String
+  message       String
+  channel       String   @default("whatsapp")
+  scheduledAt   DateTime
+  status        String   @default("scheduled")
+  executedAt    DateTime?
+  failureReason String?
+  attemptCount  Int      @default(0)
+  userId        String
+  contactId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([userId, scheduledAt])
+  @@index([contactId])
+}
+
+// ─── WHATSAPP AVANCÉ (§5) ──────────────────────────────────────
+
+model QuickReply {
+  id        String   @id @default(cuid())
+  userId    String
+  shopId    String?
+  title     String
+  shortcut  String?
+  body      String
+  category  String   @default("general")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop      Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([shopId])
+}
+
+model MessageTemplate {
+  id            String   @id @default(cuid())
+  userId        String
+  shopId        String?
+  name          String
+  category      String   @default("marketing")
+  language      String   @default("fr")
+  body          String
+  variables     String?  // JSON: ["name","product"]
+  waTemplateName String?
+  status        String   @default("draft") // draft | approved | pending
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop          Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model ConversationAssignment {
+  id           String   @id @default(cuid())
+  contactId    String   @unique
+  assignedToId String
+  assignedById String?
+  shopId       String?
+  status       String   @default("open") // open | pending | resolved
+  priority     String   @default("normal") // low | normal | high
+  contact      Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedTo   User     @relation("AssignmentAssignee", fields: [assignedToId], references: [id], onDelete: Cascade)
+  shop         Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([assignedToId])
+  @@index([shopId, status])
+}
+
+model AutoReplyRule {
+  id           String   @id @default(cuid())
+  userId       String
+  shopId       String?
+  name         String
+  isActive     Boolean  @default(true)
+  triggerType  String   // keyword | first_message | all_inbound
+  triggerValue String?
+  responseType String   @default("text") // text | template | ai
+  responseBody String?
+  templateId   String?
+  useAi        Boolean  @default(false)
+  priority     Int      @default(0)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop         Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+model WhatsAppSendQuota {
+  id        String   @id @default(cuid())
+  userId    String
+  shopId    String?
+  dateKey   String   // YYYY-MM-DD
+  sentCount Int      @default(0)
+  warmupDay Int      @default(1)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop      Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, shopId, dateKey])
+  @@index([dateKey])
+}
+
+// ─── CAMPAGNES & AUTOMATION (§6) ───────────────────────────────
+
+model Campaign {
+  id              String   @id @default(cuid())
+  userId          String
+  shopId          String?
+  name            String
+  channel         String   @default("facebook") // facebook | tiktok
+  landingUrl      String?
+  budgetGnf       Float?
+  message         String
+  messageType     String   @default("text")
+  mediaUrl        String?
+  status          String   @default("draft") // draft | scheduled | running | completed | paused
+  segmentTags     String?
+  segmentStage    String?
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  totalRecipients Int      @default(0)
+  sentCount       Int      @default(0)
+  failedCount     Int      @default(0)
+  antiBanEnabled  Boolean  @default(true)
+  minDelaySec     Int      @default(3)
+  maxDelaySec     Int      @default(12)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop            Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  recipients      CampaignRecipient[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, status])
+}
+
+model CampaignRecipient {
+  id          String    @id @default(cuid())
+  campaignId  String
+  contactId   String
+  status      String    @default("pending") // pending | sent | failed | skipped
+  sentAt      DateTime?
+  error       String?
+  waMessageId String?
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact     Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId, status])
+}
+
+model AutomationWorkflow {
+  id            String   @id @default(cuid())
+  userId        String
+  shopId        String?
+  name          String
+  description   String?
+  isActive      Boolean  @default(true)
+  trigger       String   // new_contact | stage_change | tag_added | message_received
+  triggerConfig String?  // JSON
+  actions       String   // JSON array: [{type, ...}]
+  visualLayout  String?  // JSON canvas: nodes positions for editor
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shop          Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+// ─── IA (§7) ───────────────────────────────────────────────────
+
+model AiSettings {
+  id                    String  @id @default(cuid())
+  userId                String  @unique
+  autoReplyEnabled      Boolean @default(false)
+  suggestRepliesEnabled Boolean @default(true)
+  qualifyLeadsEnabled   Boolean @default(true)
+  systemPrompt          String?
+  provider              String  @default("openai")
+  model                 String  @default("gpt-4o-mini")
+  user                  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt             DateTime @updatedAt
+}
+
+// ─── MULTI-SHOP ────────────────────────────────────────────────
+
+model Shop {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  slug          String   @unique
+  description   String?
+  logoUrl       String?
+  bannerUrl     String?
+  whatsappPhone           String?
+  whatsappPhoneNumberId   String?
+  whatsappAccessToken     String?
+  isPublished   Boolean  @default(false)
+  isSuspended   Boolean  @default(false)
+  suspendedAt   DateTime?
+  suspendedReason String?
+  suspendedByUserId String?
+  currency      String   @default("XOF")
+  country       String   @default("CG") // code pays LengoPay (CG, GN, CI, SN, ML…)
+  lengoPayMerchantId String?
+
+  // Theme & customization
+  storefrontTemplateId String @default("classic") // classic | luxe-noir | prestige-gold
+  themeColor    String   @default("#25D366")
+  themeFont     String   @default("Inter")
+  headerLayout  String   @default("default") // default | centered | minimal
+  footerText    String?
+  themeConfig   String?  // JSON: radius, heroStyle, cardStyle, etc.
+
+  isCertified             Boolean   @default(false)
+  certifiedAt             DateTime?
+  certificationExpiresAt  DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templatePurchases ShopTemplatePurchase[]
+  certifications ShopCertification[]
+  products   ShopProduct[]
+  orders     ShopOrder[]
+  categories ShopCategory[]
+  tags       ShopTag[]
+  coupons    ShopCoupon[]
+  contacts   Contact[]
+  chatMessages ChatMessage[]
+  quickReplies QuickReply[]
+  messageTemplates MessageTemplate[]
+  autoReplyRules AutoReplyRule[]
+  sendQuotas   WhatsAppSendQuota[]
+  campaigns    Campaign[]
+  workflows    AutomationWorkflow[]
+  assignments  ConversationAssignment[]
+  wallet       Wallet?
+  shopCustomers ShopCustomer[]
+  refundRequests RefundRequest[]
+  shopTasks    ShopTask[]
+
+  @@index([userId])
+  @@index([whatsappPhoneNumberId])
+  @@index([isCertified, isPublished])
+}
+
+model ShopCertification {
+  id                 String    @id @default(cuid())
+  shopId             String
+  userId             String
+  amount             Float
+  currency           String    @default("GNF")
+  durationMonths     Int       @default(12)
+  paymentStatus      String    @default("pending") // pending | paid | failed
+  paymentProvider    String?   @default("lengopay")
+  paymentReference   String?
+  paymentCheckoutUrl String?
+  paidAt             DateTime?
+  expiresAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, paymentStatus])
+  @@index([userId])
+  @@index([paymentReference])
+}
+
+model ShopTemplatePurchase {
+  id                 String   @id @default(cuid())
+  shopId             String
+  userId             String
+  templateId         String
+  amount             Float
+  currency           String   @default("GNF")
+  paymentStatus      String   @default("pending") // pending | paid | failed
+  paymentProvider    String?  @default("lengopay")
+  paymentReference   String?
+  paymentCheckoutUrl String?
+  purchasedAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, templateId])
+  @@index([userId])
+  @@index([paymentReference])
+}
+
+model ShopCategory {
+  id       String  @id @default(cuid())
+  shopId   String
+  parentId String?
+  name     String
+  slug     String
+  position Int     @default(0)
+  imageUrl String?
+
+  shop     Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  parent   ShopCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children ShopCategory[] @relation("CategoryTree")
+  products ShopProduct[]
+
+  @@unique([shopId, slug])
+  @@index([shopId, position])
+  @@index([parentId])
+}
+
+model ShopTag {
+  id     String @id @default(cuid())
+  shopId String
+  name   String
+  slug   String
+  color  String @default("#6366f1")
+
+  shop     Shop             @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  products ShopProductTag[]
+
+  @@unique([shopId, slug])
+  @@index([shopId])
+}
+
+model ShopProductTag {
+  productId String
+  tagId     String
+
+  product ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tag     ShopTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([productId, tagId])
+}
+
+model ShopProduct {
+  id               String   @id @default(cuid())
+  shopId           String
+  title            String
+  categoryId       String?
+  price            Float?
+  promoPrice       Float?
+  description      String?
+  featuredImageUrl  String?
+  status           String   @default("sale") // sale | free | out_of_stock
+  allowNegotiation Boolean  @default(false)
+  isPublished      Boolean  @default(true)
+  isFeatured       Boolean  @default(false)
+  stock            Int?     // null = unlimited
+  sku              String?
+  weight           Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shop     Shop                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  category ShopCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images   ShopProductImage[]
+  tags     ShopProductTag[]
+  items    ShopOrderItem[]
+
+  @@index([shopId, createdAt])
+  @@index([categoryId])
+}
+
+model ShopProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  imageUrl  String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+}
+
+model ShopCoupon {
+  id            String    @id @default(cuid())
+  shopId        String
+  code          String
+  discountType  String    @default("percentage") // percentage | fixed
+  discountValue Float
+  minAmount     Float?
+  maxUses       Int?
+  usedCount     Int       @default(0)
+  isActive      Boolean   @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, code])
+}
+
+// ─── ORDERS & PAYMENTS ─────────────────────────────────────────
+
+model ShopOrder {
+  id                 String    @id @default(cuid())
+  shopId             String
+  customerUserId     String?
+  customerName       String
+  customerPhone      String
+  customerEmail      String?
+  notes              String?
+  status             String    @default("pending") // pending | on_hold | approved | rejected | confirmed | shipped | delivered | cancelled
+  paymentStatus      String    @default("unpaid")  // unpaid | pending | paid | failed | refunded
+  paymentProvider    String?
+  paymentReference   String?
+  paymentCheckoutUrl String?
+  paidAt             DateTime?
+  totalAmount        Float     @default(0)
+  discountAmount     Float     @default(0)
+  currency           String    @default("XOF")
+  couponCode         String?
+  deliveryAddress    String?
+  deliveryCity       String?
+  deliveryZone       String?   // conakry | interior
+  deliveryFee        Float     @default(0)
+  trackingNumber     String?
+  deliveryConfirmToken String?   @unique
+  platformFee        Float     @default(0)
+  sellerNetAmount    Float     @default(0)
+  deliveryConfirmedAt DateTime?
+  deliveryConfirmedBy String?   // customer | admin | system_auto
+  escrowAutoReleaseAt DateTime?
+  adminEscrowApprovedAt DateTime?
+  adminEscrowApprovedBy String?
+  escrowReleaseReason String?   // admin | auto_timeout
+  escrowReleasedAt   DateTime?
+  escrowStatus       String    @default("none") // none | held | released | refunded | disputed
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  shop   Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer User?         @relation("OrderCustomer", fields: [customerUserId], references: [id], onDelete: SetNull)
+  items  ShopOrderItem[]
+  escrow OrderEscrow?
+  refundRequests RefundRequest[]
+
+  @@index([shopId, createdAt])
+  @@index([paymentReference])
+  @@index([escrowStatus])
+  @@index([customerUserId])
+}
+
+// ─── WALLET & ESCROW (marketplace) ─────────────────────────────
+
+model Wallet {
+  id               String   @id @default(cuid())
+  ownerType        String   // shop | platform
+  ownerId          String   // shopId ou "platform"
+  shopId           String?  @unique
+  currency         String   @default("XOF")
+  availableBalance Float    @default(0)
+  pendingBalance   Float    @default(0)
+  lockedBalance    Float    @default(0)
+  version          Int      @default(0)
+  isActive         Boolean  @default(true)
+  allowNegative    Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shop              Shop?                @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  ledgerEntries     WalletLedgerEntry[]
+  withdrawals       Withdrawal[]
+  transfersOut      Transfer[]           @relation("TransferFrom")
+  transfersIn       Transfer[]           @relation("TransferTo")
+
+  @@unique([ownerType, ownerId])
+  @@index([ownerType])
+}
+
+model FinancialTransaction {
+  id             String   @id @default(cuid())
+  reference      String   @unique
+  idempotencyKey String?  @unique
+  type           String   // PAYMENT | ESCROW_HOLD | ESCROW_RELEASE | COMMISSION | WITHDRAWAL | DEPOSIT | REFUND | TRANSFER | REVERSAL | DISPUTE
+  status         String   @default("completed") // pending | completed | failed | reversed
+  amount         Float
+  currency       String   @default("XOF")
+  description    String?
+  metadata       String?  // JSON
+  orderId        String?
+  shopId         String?
+  sourceWalletId String?
+  destWalletId   String?
+  createdAt      DateTime @default(now())
+
+  entries WalletLedgerEntry[]
+
+  @@index([type, createdAt])
+  @@index([shopId, createdAt])
+  @@index([orderId])
+}
+
+model WalletLedgerEntry {
+  id            String   @id @default(cuid())
+  transactionId String
+  walletId      String
+  entryType     String   // debit | credit
+  balanceBucket String   // available | pending | locked
+  amount        Float
+  createdAt     DateTime @default(now())
+
+  transaction FinancialTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  wallet      Wallet               @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
+}
+
+model OrderEscrow {
+  id                    String    @id @default(cuid())
+  orderId               String    @unique
+  shopId                String
+  totalAmount           Float
+  sellerAmount          Float
+  platformFee           Float
+  currency              String    @default("XOF")
+  status                String    @default("held") // held | released | refunded | disputed
+  heldAt                DateTime  @default(now())
+  releasedAt            DateTime?
+  deliveryConfirmedAt   DateTime?
+  deliveryConfirmedBy   String?
+  releasedBy            String?
+  paymentReference      String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  order ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, status])
+  @@index([status, heldAt])
+}
+
+model Withdrawal {
+  id          String    @id @default(cuid())
+  walletId    String
+  amount      Float
+  fee         Float     @default(0)
+  netAmount   Float
+  currency    String    @default("XOF")
+  status      String    @default("pending") // pending | approved | rejected | completed
+  payoutMethod String?  // mobile_money | bank
+  payoutDetails String?  // JSON masqué
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  rejectReason String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, status])
+  @@index([status, createdAt])
+}
+
+model Transfer {
+  id           String   @id @default(cuid())
+  fromWalletId String
+  toWalletId   String
+  amount       Float
+  currency     String   @default("XOF")
+  status       String   @default("completed") // pending | completed | failed
+  description  String?
+  createdAt    DateTime @default(now())
+
+  fromWallet Wallet @relation("TransferFrom", fields: [fromWalletId], references: [id])
+  toWallet   Wallet @relation("TransferTo", fields: [toWalletId], references: [id])
+
+  @@index([fromWalletId, createdAt])
+  @@index([toWalletId, createdAt])
+}
+
+model PaymentWebhookEvent {
+  id             String   @id @default(cuid())
+  provider       String   @default("lengopay")
+  idempotencyKey String   @unique
+  payload        String
+  processedAt    DateTime @default(now())
+
+  @@index([provider, processedAt])
+}
+
+model AppNotification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    // escrow | delivery | withdrawal | shop | system
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  metadata  String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model FinancialAuditLog {
+  id         String   @id @default(cuid())
+  action     String
+  entityType String
+  entityId   String?
+  userId     String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}
+
+model ShopOrderItem {
+  id            String  @id @default(cuid())
+  orderId       String
+  productId     String
+  titleSnapshot String
+  unitPrice     Float?
+  quantity      Int     @default(1)
+  lineTotal     Float?
+
+  order   ShopOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product ShopProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ─── CLIENTS BOUTIQUE & MEMBRES ────────────────────────────────
+
+model ShopCustomer {
+  id           String   @id @default(cuid())
+  shopId       String
+  userId       String
+  contactId    String   @unique
+  registeredAt DateTime @default(now())
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  user    User    @relation("ShopCustomers", fields: [userId], references: [id], onDelete: Cascade)
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, userId])
+  @@index([shopId])
+  @@index([userId])
+}
+
+model RefundRequest {
+  id             String    @id @default(cuid())
+  orderId        String
+  shopId         String
+  customerUserId String
+  reason         String
+  status         String    @default("pending") // pending | approved | rejected | completed
+  amount         Float
+  currency       String    @default("XOF")
+  adminNotes     String?
+  shopNotes      String?
+  processedBy    String?
+  processedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  order    ShopOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  shop     Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer User      @relation("CustomerRefunds", fields: [customerUserId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, status])
+  @@index([customerUserId])
+  @@index([orderId])
+}
+
+model ShopTask {
+  id               String    @id @default(cuid())
+  shopId           String
+  contactId        String
+  title            String
+  description      String?
+  status           String    @default("todo") // todo | in_progress | done | cancelled
+  dueAt            DateTime?
+  assignedToUserId String?
+  createdByUserId  String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  shop       Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  contact    Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  assignedTo User?   @relation("AssignedShopTasks", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  createdBy  User    @relation("CreatedShopTasks", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, status])
+  @@index([contactId])
+}

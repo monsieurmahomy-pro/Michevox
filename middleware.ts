@@ -30,7 +30,8 @@ function getSubdomainFromHost(hostHeader: string | null) {
   // Production mode: tina.michevox.com -> tina
   if (host.endsWith(`.${rootDomain}`)) {
     const subdomain = host.slice(0, -(`.${rootDomain}`.length));
-    if (subdomain && !subdomain.includes(".")) {
+    const reserved = new Set(["www", "api", "app", "admin", "mail", "cdn", "static"]);
+    if (subdomain && !subdomain.includes(".") && !reserved.has(subdomain)) {
       return subdomain;
     }
   }

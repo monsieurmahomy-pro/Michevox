@@ -43,9 +43,11 @@ async function probe(label, baseUrl, headers, websiteId) {
   const url = `${baseUrl.replace(/\/payments\/?$/, "").replace(/\/$/, "")}/payments`;
   const body = {
     websiteid: websiteId,
-    amount: 1000,
+    amount: "1000",
     currency: "GNF",
+    country: "GN",
     return_url: "http://localhost:3000/",
+    cancel_url: "http://localhost:3000/?payment=failed",
     callback_url: "http://localhost:3000/api/payments/lengopay/webhook",
   };
   try {

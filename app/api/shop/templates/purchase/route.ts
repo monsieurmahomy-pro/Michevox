@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Paiement LengoPay indisponible. Vérifiez LENGOPAY_API_KEY et LENGOPAY_MERCHANT_ID dans la configuration.",
+            "Paiement LengoPay indisponible. Vérifiez LENGOPAY_LICENSE_KEY et LENGOPAY_WEBSITE_ID (Mode développeur).",
         },
         { status: 503 }
       );

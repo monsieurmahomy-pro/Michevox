@@ -44,9 +44,11 @@ async function main() {
 
   const body = {
     websiteid: websiteId,
-    amount: 1000,
+    amount: "1000",
     currency: "GNF",
+    country: env.LENGOPAY_DEFAULT_COUNTRY || "GN",
     return_url: `${appBase.replace(/\/$/, "")}/shop/test?paid=1`,
+    cancel_url: `${appBase.replace(/\/$/, "")}/shop/test?payment=failed`,
     callback_url: `${appBase.replace(/\/$/, "")}/api/payments/lengopay/webhook`,
   };
 
@@ -71,9 +73,10 @@ async function main() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Accept: "application/json",
           Authorization: `Basic ${key}`,
         },
-        body: JSON.stringify({ pay_id: j.pay_id }),
+        body: JSON.stringify({ pay_id: j.pay_id, websiteid: websiteId }),
       });
       console.log("status HTTP", statusRes.status, await statusRes.text());
     }

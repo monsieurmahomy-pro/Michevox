@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users } from "lucide-react";
+import { Trash2, Users } from "lucide-react";
 
 type CustomerRow = {
   id: string;
@@ -25,6 +25,7 @@ export default function KpAdminCustomersPage() {
   const [shopId, setShopId] = useState("");
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
+  const [acting, setActing] = useState<string | null>(null);
 
   async function load() {
     const params = new URLSearchParams();
@@ -43,6 +44,28 @@ export default function KpAdminCustomersPage() {
   useEffect(() => {
     void load();
   }, [shopId]);
+
+  async function removeCustomer(id: string, name: string) {
+    if (
+      !confirm(
+        `Retirer ${name} de cette boutique ? Les commandes déjà passées sont conservées. Si c'est son seul compte client, l'accès sera désactivé.`
+      )
+    ) {
+      return;
+    }
+    setActing(id);
+    const res = await fetch(`/api/admin/customers/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    const d = await res.json();
+    setActing(null);
+    if (!res.ok) {
+      setError(d.error ?? "Suppression impossible");
+      return;
+    }
+    void load();
+  }
 
   return (
     <KpAdminLayout>
@@ -83,6 +106,10 @@ export default function KpAdminCustomersPage() {
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
+        {rows.length === 0 && !error && (
+          <p className="text-sm text-muted-foreground">Aucun client pour ces critères.</p>
+        )}
+
         <div className="space-y-2">
           {rows.map((c) => (
             <Card key={c.id}>
@@ -97,9 +124,18 @@ export default function KpAdminCustomersPage() {
                     {new Date(c.registeredAt).toLocaleDateString("fr-FR")}
                   </p>
                 </div>
-                <div className="text-right space-y-1">
-                  <Badge variant="secondary">CRM : {c.contact.stage}</Badge>
+                <div className="text-right space-y-2">
+                  <Badge variant="secondary">CRM : {c.contact?.stage ?? "—"}</Badge>
                   <p className="text-xs text-muted-foreground">{c.orderCount} commande(s)</p>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    loading={acting === c.id}
+                    onClick={() => void removeCustomer(c.id, c.user.name)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Supprimer
+                  </Button>
                 </div>
               </CardContent>
             </Card>

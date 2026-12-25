@@ -20,6 +20,7 @@ model User {
   avatarUrl    String?
   phone        String?
   isActive     Boolean  @default(true)
+  adminPermissions String? // null | "all" = super-admin ; sinon clés séparées par des virgules
   lastLoginAt  DateTime?
   contacts     Contact[]
   schedules    ScheduledMessage[]

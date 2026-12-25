@@ -10,11 +10,99 @@ const schema = z.object({
   reason: z.string().optional(),
 });
 
+export async function GET(
+  _request: Request,
+  { params }: { params: { id: string } }
+) {
+  const { user, error } = await requirePlatformAdmin("shops");
+  if (!user) return NextResponse.json({ error }, { status: 403 });
+
+  const shop = await prisma.shop.findUnique({
+    where: { id: params.id },
+    include: {
+      user: { select: { id: true, name: true, email: true, phone: true, isActive: true } },
+      wallet: { select: { availableBalance: true, lockedBalance: true, currency: true } },
+      _count: {
+        select: { orders: true, products: true, shopCustomers: true },
+      },
+    },
+  });
+  if (!shop) return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
+
+  const [recentOrders, products, gmv] = await Promise.all([
+    prisma.shopOrder.findMany({
+      where: { shopId: shop.id },
+      orderBy: { createdAt: "desc" },
+      take: 15,
+      select: {
+        id: true,
+        customerName: true,
+        totalAmount: true,
+        currency: true,
+        status: true,
+        paymentStatus: true,
+        escrowStatus: true,
+        createdAt: true,
+      },
+    }),
+    prisma.shopProduct.findMany({
+      where: { shopId: shop.id },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: {
+        id: true,
+        title: true,
+        price: true,
+        status: true,
+        isPublished: true,
+        stock: true,
+      },
+    }),
+    prisma.shopOrder.aggregate({
+      where: { shopId: shop.id, paymentStatus: "paid" },
+      _sum: { totalAmount: true },
+      _count: true,
+    }),
+  ]);
+
+  return NextResponse.json({
+    shop: {
+      id: shop.id,
+      name: shop.name,
+      slug: shop.slug,
+      description: shop.description,
+      isPublished: shop.isPublished,
+      isSuspended: shop.isSuspended,
+      isCertified: shop.isCertified,
+      certifiedAt: shop.certifiedAt?.toISOString() ?? null,
+      certificationExpiresAt: shop.certificationExpiresAt?.toISOString() ?? null,
+      suspendedAt: shop.suspendedAt?.toISOString() ?? null,
+      suspendedReason: shop.suspendedReason,
+      createdAt: shop.createdAt.toISOString(),
+      updatedAt: shop.updatedAt.toISOString(),
+      country: shop.country,
+      currency: shop.currency,
+      owner: shop.user,
+      wallet: shop.wallet,
+      orderCount: shop._count.orders,
+      productCount: shop._count.products,
+      customerCount: shop._count.shopCustomers,
+      paidOrderCount: gmv._count,
+      gmvPaid: gmv._sum.totalAmount ?? 0,
+    },
+    recentOrders: recentOrders.map((o) => ({
+      ...o,
+      createdAt: o.createdAt.toISOString(),
+    })),
+    products,
+  });
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("shops");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const parsed = schema.safeParse(await request.json());

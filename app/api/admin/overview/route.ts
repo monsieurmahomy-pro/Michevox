@@ -4,7 +4,7 @@ import { requirePlatformAdmin } from "@/lib/admin-auth";
 import { ESCROW_STATUS } from "@/lib/wallet/constants";
 
 export async function GET() {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("overview");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const [
@@ -13,6 +13,8 @@ export async function GET() {
     suspendedShops,
     deliveryConfirmedHeld,
     totalShops,
+    publishedShops,
+    totalCustomers,
     paidOrdersToday,
   ] = await Promise.all([
     prisma.shopOrder.count({
@@ -27,6 +29,8 @@ export async function GET() {
       },
     }),
     prisma.shop.count(),
+    prisma.shop.count({ where: { isPublished: true, isSuspended: false } }),
+    prisma.shopCustomer.count(),
     prisma.shopOrder.count({
       where: {
         paymentStatus: "paid",
@@ -42,6 +46,8 @@ export async function GET() {
       suspendedShops,
       deliveryConfirmedHeld,
       totalShops,
+      publishedShops,
+      totalCustomers,
       paidOrdersToday,
     },
   });

@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
+import { requirePlatformAdmin } from "@/lib/admin-auth";
 
 export async function GET(request: Request) {
-  const user = await getCurrentUserFromCookie();
-  if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "Admin requis" }, { status: 403 });
-  }
+  const { user, error } = await requirePlatformAdmin("withdrawals");
+  if (!user) return NextResponse.json({ error: error ?? "Admin requis" }, { status: 403 });
 
   const status = new URL(request.url).searchParams.get("status") ?? undefined;
 

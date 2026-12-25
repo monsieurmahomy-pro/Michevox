@@ -7,7 +7,7 @@ export async function POST(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("escrow");
   if (!user) {
     return NextResponse.json({ error }, { status: 403 });
   }

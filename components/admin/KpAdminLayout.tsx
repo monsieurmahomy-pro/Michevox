@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -16,12 +16,41 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";
 import { adminNavItems, KP_ADMIN_BASE } from "@/components/admin/admin-nav";
+import { hasPlatformPermission } from "@/lib/platform-admin";
 
 export default function KpAdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [adminPermissions, setAdminPermissions] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    void fetch("/api/auth/me", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d: { user?: { adminPermissions?: string | null } }) => {
+        setAdminPermissions(d.user?.adminPermissions ?? null);
+      });
+  }, []);
+
+  const visibleNav = useMemo(
+    () =>
+      adminPermissions === undefined
+        ? adminNavItems
+        : adminNavItems.filter((item) => hasPlatformPermission(adminPermissions, item.permission)),
+    [adminPermissions]
+  );
+
+  useEffect(() => {
+    if (adminPermissions === undefined) return;
+    const current = adminNavItems.find((item) =>
+      item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
+    );
+    if (!current) return;
+    if (hasPlatformPermission(adminPermissions, current.permission)) return;
+    const fallback = visibleNav[0]?.href ?? "/dashboard";
+    router.replace(fallback);
+  }, [pathname, adminPermissions, visibleNav, router]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
@@ -49,7 +78,7 @@ export default function KpAdminLayout({ children }: { children: React.ReactNode 
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
-        {adminNavItems.map((item) => {
+        {visibleNav.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href, item.exact);
           return (

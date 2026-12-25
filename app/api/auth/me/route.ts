@@ -18,6 +18,7 @@ export async function GET() {
       phone: true,
       avatarUrl: true,
       isActive: true,
+      adminPermissions: true,
       createdAt: true,
     },
   });

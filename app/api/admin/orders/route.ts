@@ -5,7 +5,7 @@ import { formatDeliveryZoneLabel, formatConfirmWindow } from "@/lib/delivery-pol
 import type { DeliveryZone } from "@/lib/delivery-policy";
 
 export async function GET(request: Request) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("orders");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const escrowStatus = new URL(request.url).searchParams.get("escrowStatus");

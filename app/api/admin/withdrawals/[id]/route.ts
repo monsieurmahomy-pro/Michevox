@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUserFromCookie } from "@/lib/current-user";
+import { requirePlatformAdmin } from "@/lib/admin-auth";
 import {
   approveWithdrawal,
   completeWithdrawal,
@@ -16,10 +16,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const user = await getCurrentUserFromCookie();
-  if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "Admin requis" }, { status: 403 });
-  }
+  const { user, error } = await requirePlatformAdmin("withdrawals");
+  if (!user) return NextResponse.json({ error: error ?? "Admin requis" }, { status: 403 });
 
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) {

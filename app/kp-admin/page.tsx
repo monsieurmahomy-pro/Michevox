@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import KpAdminLayout from "@/components/admin/KpAdminLayout";
 import { KP_ADMIN_BASE } from "@/components/admin/admin-nav";
+import { hasPlatformPermission, type PlatformAdminPermission } from "@/lib/platform-admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Shield,
@@ -13,6 +14,7 @@ import {
   Package,
   ArrowRightLeft,
   ShoppingBag,
+  Users,
 } from "lucide-react";
 
 type Stats = {
@@ -21,6 +23,8 @@ type Stats = {
   suspendedShops: number;
   deliveryConfirmedHeld: number;
   totalShops: number;
+  publishedShops?: number;
+  totalCustomers?: number;
   paidOrdersToday: number;
 };
 
@@ -32,8 +36,14 @@ export default function KpAdminHubPage() {
     currency: string;
   } | null>(null);
   const [error, setError] = useState("");
+  const [adminPermissions, setAdminPermissions] = useState<string | null>("all");
 
   useEffect(() => {
+    void fetch("/api/auth/me", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d: { user?: { adminPermissions?: string | null } }) => {
+        setAdminPermissions(d.user?.adminPermissions ?? null);
+      });
     void fetch("/api/admin/overview", { credentials: "include" })
       .then((r) => r.json())
       .then((d: { stats?: Stats; error?: string }) => {
@@ -47,32 +57,57 @@ export default function KpAdminHubPage() {
       });
   }, []);
 
-  const links = [
+  const links: {
+    href: string;
+    icon: typeof Shield;
+    title: string;
+    desc: string;
+    badge?: number;
+    permission: PlatformAdminPermission;
+  }[] = [
     {
       href: `${KP_ADMIN_BASE}/escrow`,
       icon: Lock,
       title: "Escrow & livraisons",
       desc: "Confirmer les ventes et débloquer les wallets vendeurs",
       badge: stats?.heldEscrowCount,
+      permission: "escrow" as const,
     },
     {
       href: `${KP_ADMIN_BASE}/orders`,
       icon: ShoppingBag,
       title: "Commandes",
       desc: "Suivi des ventes et confirmations clients",
+      permission: "orders" as const,
     },
     {
       href: `${KP_ADMIN_BASE}/transactions`,
       icon: ArrowRightLeft,
       title: "Transactions",
       desc: "Journal financier de la plateforme",
+      permission: "transactions" as const,
     },
     {
       href: `${KP_ADMIN_BASE}/shops`,
       icon: Store,
       title: "Boutiques",
-      desc: "Activité, suspension et publication des vendeurs",
+      desc: "Suivre chaque vendeur, CA, clients, suspension",
       badge: stats?.suspendedShops,
+      permission: "shops" as const,
+    },
+    {
+      href: `${KP_ADMIN_BASE}/customers`,
+      icon: Users,
+      title: "Clients",
+      desc: "Acheteurs inscrits — recherche et suppression",
+      permission: "customers" as const,
+    },
+    {
+      href: `${KP_ADMIN_BASE}/staff`,
+      icon: Shield,
+      title: "Équipe admin",
+      desc: "Créer des administrateurs aux droits limités",
+      permission: "staff" as const,
     },
     {
       href: `${KP_ADMIN_BASE}/withdrawals`,
@@ -80,8 +115,14 @@ export default function KpAdminHubPage() {
       title: "Retraits",
       desc: "Approuver les demandes de retrait",
       badge: stats?.pendingWithdrawals,
+      permission: "withdrawals" as const,
     },
   ];
+
+  const visibleLinks = useMemo(
+    () => links.filter((l) => hasPlatformPermission(adminPermissions, l.permission)),
+    [adminPermissions, stats]
+  );
 
   return (
     <KpAdminLayout>
@@ -105,7 +146,11 @@ export default function KpAdminHubPage() {
             <Card>
               <CardContent className="p-4">
                 <p className="text-xs text-muted-foreground">Boutiques actives</p>
-                <p className="text-2xl font-bold">{stats.totalShops}</p>
+                <p className="text-2xl font-bold">{stats.publishedShops ?? stats.totalShops}</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stats.totalShops} au total
+                  {stats.totalCustomers != null ? ` · ${stats.totalCustomers} clients` : ""}
+                </p>
               </CardContent>
             </Card>
             {platformWallet && (
@@ -138,7 +183,7 @@ export default function KpAdminHubPage() {
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
-          {links.map((l) => {
+          {visibleLinks.map((l) => {
             const Icon = l.icon;
             return (
               <Link key={l.href} href={l.href}>

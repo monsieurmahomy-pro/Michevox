@@ -3,7 +3,7 @@ import { requirePlatformAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: Request) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("customers");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const shopId = new URL(request.url).searchParams.get("shopId") ?? undefined;

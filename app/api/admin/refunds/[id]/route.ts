@@ -4,7 +4,7 @@ import { listRefundRequests, processRefundRequest } from "@/lib/wallet/refund-se
 import { z } from "zod";
 
 export async function GET(request: Request) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("refunds");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const shopId = new URL(request.url).searchParams.get("shopId") ?? undefined;
@@ -30,7 +30,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("refunds");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   try {

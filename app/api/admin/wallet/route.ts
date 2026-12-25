@@ -5,7 +5,7 @@ import { PLATFORM_OWNER_ID, WALLET_OWNER } from "@/lib/wallet/constants";
 
 /** Soldes wallet plateforme (commission escrow) — admin uniquement. */
 export async function GET() {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("overview");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const wallet = await prisma.wallet.findFirst({

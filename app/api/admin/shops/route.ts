@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePlatformAdmin } from "@/lib/admin-auth";
 
 export async function GET(request: Request) {
-  const { user, error } = await requirePlatformAdmin();
+  const { user, error } = await requirePlatformAdmin("shops");
   if (!user) return NextResponse.json({ error }, { status: 403 });
 
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
@@ -14,6 +14,7 @@ export async function GET(request: Request) {
       ...(filter === "suspended" ? { isSuspended: true } : {}),
       ...(filter === "published" ? { isPublished: true, isSuspended: false } : {}),
       ...(filter === "certified" ? { isCertified: true } : {}),
+      ...(filter === "draft" ? { isPublished: false, isSuspended: false } : {}),
       ...(q
         ? {
             OR: [
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     take: 100,
     include: {
       user: { select: { id: true, name: true, email: true } },
-      _count: { select: { orders: true, products: true } },
+      _count: { select: { orders: true, products: true, shopCustomers: true } },
       wallet: { select: { availableBalance: true, lockedBalance: true, currency: true } },
     },
   });
@@ -49,6 +50,9 @@ export async function GET(request: Request) {
       owner: s.user,
       orderCount: s._count.orders,
       productCount: s._count.products,
+      customerCount: s._count.shopCustomers,
+      country: s.country,
+      currency: s.currency,
       wallet: s.wallet,
     })),
   });

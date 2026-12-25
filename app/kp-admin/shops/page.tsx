@@ -6,8 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Store, Ban, CheckCircle } from "lucide-react";
-import { shopHostLabel } from "@/lib/shop-url";
+import { Store, Ban, CheckCircle, ExternalLink, Eye } from "lucide-react";
+import Link from "next/link";
+import { shopHostLabel, shopHref } from "@/lib/shop-url";
+import { KP_ADMIN_BASE } from "@/components/admin/admin-nav";
 
 type ShopRow = {
   id: string;
@@ -19,6 +21,11 @@ type ShopRow = {
   suspendedReason: string | null;
   owner: { name: string; email: string };
   orderCount: number;
+  productCount?: number;
+  customerCount?: number;
+  createdAt?: string;
+  currency?: string;
+  country?: string;
   wallet: { lockedBalance: number; availableBalance: number; currency: string } | null;
 };
 
@@ -94,6 +101,7 @@ export default function KpAdminShopsPage() {
             <option value="suspended">Suspendues</option>
             <option value="published">Publiées</option>
             <option value="certified">Certifiées</option>
+            <option value="draft">Brouillons</option>
           </select>
         </div>
 
@@ -105,6 +113,10 @@ export default function KpAdminShopsPage() {
         />
 
         {error && <p className="text-sm text-destructive">{error}</p>}
+
+        {rows.length === 0 && !error && (
+          <p className="text-sm text-muted-foreground">Aucune boutique pour ces critères.</p>
+        )}
 
         <div className="space-y-3">
           {rows.map((s) => (
@@ -124,7 +136,15 @@ export default function KpAdminShopsPage() {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {s.owner.name} — {s.owner.email} — {s.orderCount} commande(s)
+                  {s.owner.name} — {s.owner.email}
+                  {s.createdAt
+                    ? ` · créée le ${new Date(s.createdAt).toLocaleDateString("fr-FR")}`
+                    : ""}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {s.orderCount} commande(s) · {s.productCount ?? 0} produit(s) ·{" "}
+                  {s.customerCount ?? 0} client(s)
+                  {s.country ? ` · ${s.country}` : ""}
                 </p>
                 {s.wallet && (
                   <p className="text-xs mt-1">
@@ -141,6 +161,18 @@ export default function KpAdminShopsPage() {
                 )}
               </CardHeader>
               <CardContent className="px-4 pb-4 flex flex-wrap gap-2">
+                <Button size="sm" asChild>
+                  <Link href={`${KP_ADMIN_BASE}/shops/${s.id}`}>
+                    <Eye className="h-4 w-4 mr-1" />
+                    Suivre
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                  <a href={shopHref(s.slug)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4 mr-1" />
+                    Vitrine
+                  </a>
+                </Button>
                 {!s.isSuspended ? (
                   <Button
                     size="sm"

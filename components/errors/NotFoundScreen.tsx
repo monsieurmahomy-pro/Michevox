@@ -56,7 +56,7 @@ export default function NotFoundScreen({
               href={homeHref}
               className="mb-8 inline-flex items-center gap-2.5 rounded-2xl border bg-card/70 px-4 py-2 shadow-sm backdrop-blur transition hover:bg-card"
             >
-              <img src="/logo-michevox.png" alt="" className="h-9 w-9 rounded-full object-cover bg-black" />
+              <img src="/logo-michevox.png" alt="Michevox" className="h-9 w-9 rounded-full object-cover bg-black" />
               <span className="text-sm font-semibold">Michevox</span>
             </Link>
 

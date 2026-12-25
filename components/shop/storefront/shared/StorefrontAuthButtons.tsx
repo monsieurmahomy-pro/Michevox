@@ -5,6 +5,7 @@ import { LogIn, LogOut, User, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { StorefrontState } from "@/components/shop/storefront/useStorefront";
+import { shopHref } from "@/lib/shop-url";
 
 type Props = {
   sf: StorefrontState;
@@ -29,7 +30,7 @@ export default function StorefrontAuthButtons({
     return (
       <div className={cn("flex items-center gap-1 shrink-0", className)}>
         <Link
-          href={`/shop/${sf.shopSlug}/compte`}
+          href={shopHref(sf.shopSlug, "/compte")}
           className={cn(
             "inline-flex items-center gap-2 text-sm font-medium rounded-lg px-3 py-2 transition-colors",
             variant === "dark"

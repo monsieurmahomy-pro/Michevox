@@ -13,6 +13,7 @@ import CategoryFilters from "@/components/shop/storefront/shared/CategoryFilters
 import type { StorefrontShop } from "@/lib/storefront/types";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import ViewToggle, { type CatalogView } from "@/components/ui/view-toggle";
+import { shopHref } from "@/lib/shop-url";
 
 export default function PrestigeGoldTemplate({ shop }: { shop: StorefrontShop }) {
   const sf = useStorefront(shop);
@@ -56,7 +57,7 @@ export default function PrestigeGoldTemplate({ shop }: { shop: StorefrontShop })
           {shop.logoUrl && (
             <img
               src={shop.logoUrl}
-              alt=""
+              alt={`Logo ${shop.name}`}
               className="h-20 w-20 rounded-2xl mx-auto object-cover shadow-xl ring-4 ring-white/80 mb-6"
             />
           )}
@@ -113,7 +114,7 @@ export default function PrestigeGoldTemplate({ shop }: { shop: StorefrontShop })
               product={product}
               accent={accent}
               currency={sf.currency}
-              href={`/shop/${shop.slug}/produit/${product.id}`}
+              href={shopHref(shop.slug, `/produit/${product.id}`)}
               onAdd={() => sf.addToCart(product)}
               discussHref={sf.createDiscussLink(product)}
               cardClass="rounded-2xl border border-white/80 bg-white/70 backdrop-blur-md shadow-lg shadow-amber-900/5 hover:shadow-xl"

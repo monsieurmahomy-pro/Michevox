@@ -3,17 +3,32 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
+import { getRequestIp, isHoneypotFilled, rateLimit } from "@/lib/rate-limit";
 
 const registerSchema = z.object({
   name: z.string().min(2, "Le nom doit contenir au moins 2 caractères"),
   email: z.string().email("Email invalide"),
   password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères"),
   inviteToken: z.string().optional(),
+  company_url: z.string().optional(),
+  acceptTerms: z.literal(true, {
+    errorMap: () => ({ message: "Vous devez accepter les conditions d'utilisation" }),
+  }),
 });
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(`register:${getRequestIp(request)}`, 8, 15 * 60 * 1000);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: "Trop d'inscriptions depuis cette adresse. Réessayez plus tard." },
+        { status: 429 }
+      );
+    }
     const body = await request.json();
+    if (isHoneypotFilled(body?.company_url)) {
+      return NextResponse.json({ ok: true });
+    }
     const parsed = registerSchema.safeParse(body);
 
     if (!parsed.success) {

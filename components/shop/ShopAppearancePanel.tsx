@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatTemplatePrice, TEMPLATE_PRICE_GNF } from "@/lib/storefront/templates";
 import type { StorefrontTemplateMeta } from "@/lib/storefront/templates";
+import { shopHref } from "@/lib/shop-url";
 
 type TemplateRow = StorefrontTemplateMeta & {
   owned: boolean;
@@ -453,7 +454,7 @@ export default function ShopAppearancePanel({
               </Button>
             )}
             <Button variant="outline" asChild>
-              <a href={`/shop/${shopSlug}`} target="_blank" rel="noopener noreferrer">
+              <a href={shopHref(shopSlug)} target="_blank" rel="noopener noreferrer">
                 Vitrine publique
               </a>
             </Button>

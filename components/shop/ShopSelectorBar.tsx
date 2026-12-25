@@ -2,6 +2,7 @@
 
 import { Store, ExternalLink, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { shopHref } from "@/lib/shop-url";
 
 type Shop = { id: string; name: string; slug: string };
 
@@ -62,7 +63,7 @@ export default function ShopSelectorBar({
       {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       {selectedShop && (
         <Button variant="outline" size="sm" asChild>
-          <a href={`/shop/${selectedShop.slug}`} target="_blank" rel="noopener noreferrer">
+          <a href={shopHref(selectedShop.slug)} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="h-4 w-4 mr-1" />
             Vitrine
           </a>

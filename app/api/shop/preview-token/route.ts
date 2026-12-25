@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { getAccountOwnerId } from "@/lib/account";
 import { signShopPreviewToken } from "@/lib/storefront/preview-token";
+import { shopPublicUrl } from "@/lib/shop-url";
 
 const schema = z.object({ shopId: z.string().min(1) });
 
@@ -29,8 +30,7 @@ export async function POST(request: Request) {
   }
 
   const token = await signShopPreviewToken(shop.id, ownerId);
-  const appBase = process.env.APP_BASE_URL ?? "http://localhost:3000";
-  const previewUrl = `${appBase}/shop/${shop.slug}?preview=${encodeURIComponent(token)}`;
+  const previewUrl = shopPublicUrl(shop.slug, "/", `?preview=${encodeURIComponent(token)}`);
 
   return NextResponse.json({ previewUrl, token });
 }

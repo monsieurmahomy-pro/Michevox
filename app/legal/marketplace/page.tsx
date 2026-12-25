@@ -1,12 +1,16 @@
 ﻿import Link from "next/link";
+import type { Metadata } from "next";
+import LegalShell from "@/components/legal/LegalShell";
 
-export const metadata = {
-  title: "Conditions vente & livraison — Michevox",
+export const metadata: Metadata = {
+  title: "Conditions de vente et de livraison",
+  description:
+    "Escrow, délais de confirmation de livraison et commission 5 % applicables aux boutiques Michevox en Guinée.",
 };
 
 export default function MarketplaceLegalPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <LegalShell>
       <article className="max-w-3xl mx-auto px-4 py-12 prose prose-neutral dark:prose-invert">
         <p className="text-sm text-muted-foreground">
           <Link href="/">← Retour</Link>
@@ -100,6 +104,6 @@ export default function MarketplaceLegalPage() {
           <Link href="/">michevox.com</Link>.
         </p>
       </article>
-    </main>
+    </LegalShell>
   );
 }

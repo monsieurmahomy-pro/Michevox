@@ -5,6 +5,7 @@ import { Image as ImageIcon, MessageCircle, ShoppingCart, Star } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { excerptWords, formatCurrency } from "@/lib/utils";
+import { displayImageUrl } from "@/lib/cloudinary-transform";
 import type { StorefrontProduct } from "@/lib/storefront/types";
 import type { CatalogView } from "@/components/ui/view-toggle";
 
@@ -126,7 +127,7 @@ export default function ProductCard({
         {href ? <Link href={href} className="absolute inset-0 z-[1]" aria-label={product.title} /> : null}
         {product.featuredImageUrl ? (
           <img
-            src={product.featuredImageUrl}
+            src={displayImageUrl(product.featuredImageUrl, 700)}
             alt={product.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />

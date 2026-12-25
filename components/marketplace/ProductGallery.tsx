@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { displayImageUrl } from "@/lib/cloudinary-transform";
 
 export default function ProductGallery({ images, title }: { images: string[]; title: string }) {
   const [active, setActive] = useState(0);
@@ -12,7 +13,7 @@ export default function ProductGallery({ images, title }: { images: string[]; ti
     <div className="space-y-3">
       <div className="relative aspect-square rounded-3xl overflow-hidden bg-muted border">
         {current ? (
-          <img src={current} alt={title} className="w-full h-full object-cover" />
+          <img src={displayImageUrl(current, 1200)} alt={title} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
             <ImageIcon className="h-16 w-16 text-muted-foreground/30" />
@@ -31,7 +32,7 @@ export default function ProductGallery({ images, title }: { images: string[]; ti
                 active === index ? "border-primary" : "border-transparent opacity-80 hover:opacity-100"
               )}
             >
-              <img src={url} alt="" className="w-full h-full object-cover" />
+              <img src={displayImageUrl(url, 200)} alt={`${title} — vue ${index + 1}`} className="w-full h-full object-cover" />
             </button>
           ))}
         </div>

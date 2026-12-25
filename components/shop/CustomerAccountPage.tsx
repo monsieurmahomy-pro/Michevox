@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/utils";
+import { shopHref } from "@/lib/shop-url";
 
 type Order = {
   id: string;
@@ -117,7 +118,7 @@ export default function CustomerAccountPage({ slug }: { slug: string }) {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-    router.push(`/shop/${slug}?auth=login`);
+    router.push(shopHref(slug, "/", "?auth=login"));
     router.refresh();
   }
 
@@ -126,7 +127,7 @@ export default function CustomerAccountPage({ slug }: { slug: string }) {
       <header className="border-b bg-background">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link
-            href={`/shop/${slug}`}
+            href={shopHref(slug)}
             className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
           >
             <ArrowLeft className="h-4 w-4" />

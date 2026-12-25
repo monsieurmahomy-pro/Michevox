@@ -1,8 +1,29 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import {
+  getAppBaseUrl,
+  getShopSubdomainFromHost,
+  isPlatformApexHost,
+  shopPublicUrl,
+  shopSubdomainsEnabled,
+} from "@/lib/shop-url";
 
 const AUTH_COOKIE_NAME = "michevox_token";
+
+const PLATFORM_PREFIXES = [
+  "/dashboard",
+  "/kp-admin",
+  "/marketplace",
+  "/boutiques",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/order",
+  "/legal",
+  "/contact",
+];
 
 async function verifyToken(token: string) {
   const secret = process.env.JWT_SECRET;
@@ -19,66 +40,93 @@ async function verifyToken(token: string) {
   }
 }
 
-function getSubdomainFromHost(hostHeader: string | null) {
-  if (!hostHeader) {
-    return null;
-  }
-
-  const host = hostHeader.split(":")[0].toLowerCase();
-  const rootDomain = (process.env.SHOP_ROOT_DOMAIN ?? "michevox.com").toLowerCase();
-
-  // Production mode: tina.michevox.com -> tina
-  if (host.endsWith(`.${rootDomain}`)) {
-    const subdomain = host.slice(0, -(`.${rootDomain}`.length));
-    const reserved = new Set(["www", "api", "app", "admin", "mail", "cdn", "static"]);
-    if (subdomain && !subdomain.includes(".") && !reserved.has(subdomain)) {
-      return subdomain;
-    }
-  }
-
-  // Local dev mode: tina.localhost -> tina
-  if (host.endsWith(".localhost")) {
-    const subdomain = host.replace(".localhost", "");
-    if (subdomain && !subdomain.includes(".")) {
-      return subdomain;
-    }
-  }
-
-  return null;
+function withPathAndSearch(base: string, pathname: string, search: string) {
+  return `${base}${pathname}${search}`;
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const subdomain = getSubdomainFromHost(request.headers.get("host"));
+  const { pathname, search } = request.nextUrl;
+  if (process.env.NODE_ENV === "production") {
+    const proto = request.headers.get("x-forwarded-proto");
+    if (proto === "http") {
+      const httpsUrl = request.nextUrl.clone();
+      httpsUrl.protocol = "https:";
+      return NextResponse.redirect(httpsUrl, 308);
+    }
+  }
+  const host = request.headers.get("host");
+  const subdomain = getShopSubdomainFromHost(host);
 
-  // Subdomain storefront routing: tina.michevox.com -> /shop/tina
+  const isShopAccount =
+    (Boolean(subdomain) && (pathname === "/compte" || pathname.startsWith("/compte/"))) ||
+    /^\/shop\/[^/]+\/compte/.test(pathname);
+
+  if (subdomain) {
+    if (PLATFORM_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+      return NextResponse.redirect(new URL(withPathAndSearch(getAppBaseUrl(), pathname, search)));
+    }
+
+    if (pathname.startsWith("/shop/")) {
+      const parts = pathname.split("/").filter(Boolean);
+      const pathSlug = parts[1];
+      const rest = `/${parts.slice(2).join("/")}`.replace(/\/$/, "") || "/";
+      if (pathSlug && pathSlug !== subdomain) {
+        return NextResponse.redirect(new URL(shopPublicUrl(pathSlug, rest, search)));
+      }
+      const clean = request.nextUrl.clone();
+      clean.pathname = rest;
+      return NextResponse.redirect(clean);
+    }
+
+    if (!pathname.startsWith("/api") && !pathname.startsWith("/_next")) {
+      if (isShopAccount) {
+        const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+        if (!token) {
+          const loginUrl = request.nextUrl.clone();
+          loginUrl.pathname = "/";
+          loginUrl.search = "";
+          loginUrl.searchParams.set("auth", "login");
+          return NextResponse.redirect(loginUrl);
+        }
+      }
+      const rewrittenUrl = request.nextUrl.clone();
+      rewrittenUrl.pathname = `/shop/${subdomain}${pathname === "/" ? "" : pathname}`;
+      return NextResponse.rewrite(rewrittenUrl);
+    }
+  }
+
   if (
-    subdomain &&
-    pathname === "/" &&
-    !pathname.startsWith("/api") &&
-    !pathname.startsWith("/_next")
+    shopSubdomainsEnabled() &&
+    isPlatformApexHost(host) &&
+    /^\/shop\/[^/]+/.test(pathname)
   ) {
-    const rewrittenUrl = request.nextUrl.clone();
-    rewrittenUrl.pathname = `/shop/${subdomain}`;
-    return NextResponse.rewrite(rewrittenUrl);
+    const parts = pathname.split("/").filter(Boolean);
+    const slug = parts[1];
+    const rest = `/${parts.slice(2).join("/")}`.replace(/\/$/, "") || "/";
+    if (slug) {
+      return NextResponse.redirect(new URL(shopPublicUrl(slug, rest, search)), 308);
+    }
   }
 
   const needsAuth =
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/kp-admin") ||
-    /^\/shop\/[^/]+\/compte/.test(pathname);
+    isShopAccount;
 
   if (needsAuth) {
     const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
     if (!token) {
+      if (isShopAccount) {
+        const loginUrl = request.nextUrl.clone();
+        const slug = subdomain || pathname.split("/")[2];
+        loginUrl.pathname = subdomain ? "/" : `/shop/${slug}`;
+        loginUrl.search = "";
+        loginUrl.searchParams.set("auth", "login");
+        return NextResponse.redirect(loginUrl);
+      }
       const loginUrl = new URL("/login", request.url);
       if (pathname.startsWith("/kp-admin")) {
         loginUrl.searchParams.set("next", pathname);
-      }
-      if (/^\/shop\/[^/]+\/compte/.test(pathname)) {
-        const slug = pathname.split("/")[2];
-        loginUrl.pathname = `/shop/${slug}`;
-        loginUrl.searchParams.set("auth", "login");
       }
       return NextResponse.redirect(loginUrl);
     }
@@ -101,5 +149,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/dashboard/:path*", "/kp-admin", "/kp-admin/:path*", "/shop/:slug/compte", "/shop/:slug/compte/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

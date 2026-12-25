@@ -20,6 +20,7 @@ import CategoryFilters from "@/components/shop/storefront/shared/CategoryFilters
 import type { StorefrontShop } from "@/lib/storefront/types";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import ViewToggle, { type CatalogView } from "@/components/ui/view-toggle";
+import { shopHref } from "@/lib/shop-url";
 
 export default function ClassicTemplate({ shop }: { shop: StorefrontShop }) {
   const sf = useStorefront(shop);
@@ -32,7 +33,7 @@ export default function ClassicTemplate({ shop }: { shop: StorefrontShop }) {
         <div className="max-w-[1440px] mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {shop.logoUrl ? (
-              <img src={shop.logoUrl} alt="" className="h-10 w-10 rounded-xl object-cover ring-1 ring-black/5" />
+              <img src={shop.logoUrl} alt={`Logo ${shop.name}`} className="h-10 w-10 rounded-xl object-cover ring-1 ring-black/5" />
             ) : (
               <div
                 className="h-10 w-10 rounded-xl flex items-center justify-center text-white shadow-sm"
@@ -78,7 +79,7 @@ export default function ClassicTemplate({ shop }: { shop: StorefrontShop }) {
       <section className="relative">
         <div className="h-52 md:h-80 overflow-hidden">
           {shop.bannerUrl ? (
-            <img src={shop.bannerUrl} alt="" className="w-full h-full object-cover" />
+            <img src={shop.bannerUrl} alt={`Bannière de ${shop.name}`} className="w-full h-full object-cover" />
           ) : (
             <div
               className="w-full h-full"
@@ -94,7 +95,7 @@ export default function ClassicTemplate({ shop }: { shop: StorefrontShop }) {
             {shop.logoUrl ? (
               <img
                 src={shop.logoUrl}
-                alt=""
+                alt={`Logo ${shop.name}`}
                 className="h-24 w-24 md:h-28 md:w-28 rounded-2xl border-4 border-background shadow-lg object-cover"
               />
             ) : (
@@ -174,7 +175,7 @@ export default function ClassicTemplate({ shop }: { shop: StorefrontShop }) {
                 product={product}
                 accent={accent}
                 currency={sf.currency}
-                href={`/shop/${shop.slug}/produit/${product.id}`}
+                href={shopHref(shop.slug, `/produit/${product.id}`)}
                 onAdd={() => sf.addToCart(product)}
                 discussHref={sf.createDiscussLink(product)}
                 layout={view}

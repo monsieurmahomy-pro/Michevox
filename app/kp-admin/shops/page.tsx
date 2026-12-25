@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Store, Ban, CheckCircle } from "lucide-react";
+import { shopHostLabel } from "@/lib/shop-url";
 
 type ShopRow = {
   id: string;
@@ -112,7 +113,7 @@ export default function KpAdminShopsPage() {
                 <div className="flex flex-wrap justify-between gap-2">
                   <CardTitle className="text-base">
                     {s.name}{" "}
-                    <span className="text-muted-foreground font-normal text-sm">/{s.slug}</span>
+                    <span className="text-muted-foreground font-normal text-sm">{shopHostLabel(s.slug)}</span>
                   </CardTitle>
                   <div className="flex gap-2">
                     {s.isSuspended && <Badge variant="destructive">Suspendue</Badge>}

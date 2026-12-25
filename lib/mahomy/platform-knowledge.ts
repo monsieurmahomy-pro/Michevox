@@ -26,7 +26,7 @@ Michevox a été fondé par **Michel MAHOMY**, entrepreneur tech engagé pour le
 
 ### Compte client
 - Inscription sur la vitrine de la boutique (obligatoire pour commander).
-- Espace membre : /shop/[slug]/compte (commandes, messages, remboursements).
+- Espace membre : https://[slug].michevox.com/compte (commandes, messages, remboursements).
 
 ### Rôle de Michevox
 Michevox est intermédiaire technique : le contrat de vente est entre le **client et la boutique**. Michevox gère paiement, escrow et commission.

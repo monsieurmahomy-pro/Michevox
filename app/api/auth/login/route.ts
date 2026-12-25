@@ -4,15 +4,27 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
 import { ensureUserOnFreeAccess } from "@/lib/subscription";
+import { getRequestIp, isHoneypotFilled, rateLimit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().email("Email invalide"),
   password: z.string().min(1, "Mot de passe requis"),
+  company_url: z.string().optional(),
 });
 
 export async function POST(request: Request) {
   try {
+    const limited = rateLimit(`login:${getRequestIp(request)}`, 12, 15 * 60 * 1000);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: "Trop de tentatives. Réessayez plus tard." },
+        { status: 429 }
+      );
+    }
     const body = await request.json();
+    if (isHoneypotFilled(body?.company_url)) {
+      return NextResponse.json({ error: "Identifiants incorrects" }, { status: 401 });
+    }
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {

@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import PublicShopView from "@/components/shop/PublicShopView";
 import { prisma } from "@/lib/prisma";
 import { verifyShopPreviewToken } from "@/lib/storefront/preview-token";
 import { toStorefrontShop } from "@/lib/storefront/shop-payload";
 import { normalizeStorefrontTemplateId, isAllowedTemplateId } from "@/lib/storefront/templates";
+import { shopPublicUrl } from "@/lib/shop-url";
 
 const shopInclude = {
   categories: {
@@ -21,6 +23,16 @@ const shopInclude = {
     orderBy: [{ isFeatured: "desc" as const }, { createdAt: "desc" as const }],
   },
 };
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
+  return {
+    alternates: { canonical: shopPublicUrl(params.slug) },
+  };
+}
 
 export default async function PublicShopPage({
   params,

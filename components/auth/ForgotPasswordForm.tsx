@@ -6,6 +6,7 @@ import { Mail, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import HoneypotField from "@/components/ui/honeypot-field";
 
 export default function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -19,10 +20,12 @@ export default function ForgotPasswordForm() {
     setDevUrl("");
     setLoading(true);
     try {
+      const form = e.currentTarget as HTMLFormElement;
+      const companyUrl = String(new FormData(form).get("company_url") ?? "");
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, company_url: companyUrl }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -54,7 +57,8 @@ export default function ForgotPasswordForm() {
         </p>
         <Card>
           <CardContent className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 relative">
+              <HoneypotField />
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Email</label>
                 <Input

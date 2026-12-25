@@ -41,6 +41,7 @@ import ShopAppearancePanel from "@/components/shop/ShopAppearancePanel";
 import ShopCertificationCard from "@/components/shop/ShopCertificationCard";
 import AiProductCreator from "@/components/shop/AiProductCreator";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
+import { shopHostLabel, shopHref } from "@/lib/shop-url";
 
 type Shop = {
   id: string;
@@ -657,7 +658,7 @@ export default function ShopManager({
                       )}
                       <div className="pt-6">
                         <h3 className="font-semibold">{shop.name}</h3>
-                        <p className="text-xs text-muted-foreground">{shop.slug}.michevox.com</p>
+                        <p className="text-xs text-muted-foreground">{shopHostLabel(shop.slug)}</p>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -666,7 +667,7 @@ export default function ShopManager({
                         Modifier
                       </Button>
                       <Button variant="outline" size="sm" asChild>
-                        <a href={`/shop/${shop.slug}`} target="_blank" onClick={(e) => e.stopPropagation()}>
+                        <a href={shopHref(shop.slug)} target="_blank" onClick={(e) => e.stopPropagation()}>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </Button>
@@ -959,7 +960,7 @@ export default function ShopManager({
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Slug *</label>
               <Input value={shopForm.slug} onChange={(e) => setShopForm({ ...shopForm, slug: e.target.value })} required placeholder="ma-boutique" />
-              <p className="text-[11px] text-muted-foreground">{shopForm.slug || "slug"}.michevox.com</p>
+              <p className="text-[11px] text-muted-foreground">{shopHostLabel(shopForm.slug || "slug")}</p>
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="text-sm font-medium">WhatsApp vendeur (affichage boutique)</label>

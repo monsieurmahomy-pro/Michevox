@@ -57,9 +57,10 @@ npm run set-admin -- votre@email.com
 
 ## Parcours client (marketplace)
 
-- Inscription / connexion **sur la vitrine** de chaque boutique (`/shop/[slug]`)
+- Inscription / connexion **sur la vitrine** de chaque boutique (`https://slug.michevox.com`)
 - Compte obligatoire avant commande — sync automatique CRM (`source: shop`, stage: `new`)
-- Espace membre : `/shop/[slug]/compte` (commandes, messages, remboursements)
+- Espace membre : `https://slug.michevox.com/compte` (commandes, messages, remboursements)
+- Les anciennes URLs `/shop/[slug]` redirigent automatiquement vers le sous-domaine
 - Admin : `/kp-admin/customers`, `/kp-admin/refunds`, escrow par boutique dans `/kp-admin/shops`
 
 ## 🏗️ Structure du projet

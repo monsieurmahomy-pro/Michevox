@@ -13,6 +13,7 @@ import CategoryFilters from "@/components/shop/storefront/shared/CategoryFilters
 import type { StorefrontShop } from "@/lib/storefront/types";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import ViewToggle, { type CatalogView } from "@/components/ui/view-toggle";
+import { shopHref } from "@/lib/shop-url";
 
 export default function LuxeNoirTemplate({ shop }: { shop: StorefrontShop }) {
   const sf = useStorefront(shop);
@@ -46,7 +47,7 @@ export default function LuxeNoirTemplate({ shop }: { shop: StorefrontShop }) {
       </div>
       {shop.bannerUrl && (
         <div className="h-56 md:h-72 relative">
-          <img src={shop.bannerUrl} alt="" className="w-full h-full object-cover opacity-60" />
+          <img src={shop.bannerUrl} alt={`Bannière de ${shop.name}`} className="w-full h-full object-cover opacity-60" />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-zinc-950" />
         </div>
       )}
@@ -103,7 +104,7 @@ export default function LuxeNoirTemplate({ shop }: { shop: StorefrontShop }) {
               product={product}
               accent={accent}
               currency={sf.currency}
-              href={`/shop/${shop.slug}/produit/${product.id}`}
+              href={shopHref(shop.slug, `/produit/${product.id}`)}
               onAdd={() => sf.addToCart(product)}
               discussHref={sf.createDiscussLink(product)}
               cardClass="rounded-xl border border-zinc-800 bg-zinc-900/50 backdrop-blur"

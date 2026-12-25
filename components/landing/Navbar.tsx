@@ -71,6 +71,9 @@ export default function Navbar({ variant = "auto" }: { variant?: "auto" | "solid
             </div>
 
             <button
+              type="button"
+              aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+              aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(!mobileOpen)}
               className="md:hidden p-2 rounded-lg hover:bg-muted transition-colors"
             >

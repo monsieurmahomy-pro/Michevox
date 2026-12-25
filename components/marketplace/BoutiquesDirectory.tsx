@@ -7,6 +7,8 @@ import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import { EmptyState } from "@/components/ui/empty-state";
 import ViewToggle, { type CatalogView } from "@/components/ui/view-toggle";
 import { excerptWords } from "@/lib/utils";
+import { displayImageUrl } from "@/lib/cloudinary-transform";
+import { shopHref } from "@/lib/shop-url";
 
 export type BoutiqueCard = {
   id: string;
@@ -44,13 +46,13 @@ export default function BoutiquesDirectory({ shops }: { shops: BoutiqueCard[] })
             return (
               <Link
                 key={shop.id}
-                href={`/shop/${shop.slug}`}
+                href={shopHref(shop.slug)}
                 className="group flex gap-3 sm:gap-4 overflow-hidden rounded-xl border bg-card p-3 shadow-sm hover:shadow-md transition-all"
               >
                 {shop.logoUrl ? (
                   <img
-                    src={shop.logoUrl}
-                    alt=""
+                    src={displayImageUrl(shop.logoUrl, 160)}
+                    alt={`Logo ${shop.name}`}
                     className="h-16 w-16 sm:h-20 sm:w-20 rounded-lg object-cover shrink-0"
                   />
                 ) : (
@@ -84,12 +86,12 @@ export default function BoutiquesDirectory({ shops }: { shops: BoutiqueCard[] })
             return (
               <Link
                 key={shop.id}
-                href={`/shop/${shop.slug}`}
+                href={shopHref(shop.slug)}
                 className="group overflow-hidden rounded-2xl border bg-card shadow-sm hover:shadow-lg transition-all"
               >
                 <div className="relative h-28 bg-gradient-to-br from-primary/20 to-primary/5">
                   {shop.bannerUrl && (
-                    <img src={shop.bannerUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <img src={displayImageUrl(shop.bannerUrl, 800)} alt={`Bannière de ${shop.name}`} className="absolute inset-0 w-full h-full object-cover" />
                   )}
                   {shop.isCertified && (
                     <div className="absolute top-3 right-3">
@@ -101,8 +103,8 @@ export default function BoutiquesDirectory({ shops }: { shops: BoutiqueCard[] })
                   <div className="flex items-center gap-3 -mt-10 mb-3">
                     {shop.logoUrl ? (
                       <img
-                        src={shop.logoUrl}
-                        alt=""
+                        src={displayImageUrl(shop.logoUrl, 160)}
+                        alt={`Logo ${shop.name}`}
                         className="h-16 w-16 rounded-xl border-2 border-background object-cover shadow-sm"
                       />
                     ) : (

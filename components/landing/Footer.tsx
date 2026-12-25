@@ -10,15 +10,15 @@ const footerLinks = {
     { label: "Tarifs", href: "/#pricing" },
   ],
   Support: [
-    { label: "Documentation", href: "#" },
-    { label: "Communauté", href: "#" },
-    { label: "Contact", href: "#" },
-    { label: "Statut", href: "#" },
+    { label: "Comment ça marche", href: "/#how-it-works" },
+    { label: "Contact", href: "/contact" },
+    { label: "Vente & livraison", href: "/legal/marketplace" },
+    { label: "Cookies", href: "/legal/cookies" },
   ],
   Légal: [
-    { label: "Confidentialité", href: "#" },
-    { label: "Conditions", href: "#" },
-    { label: "Mentions légales", href: "#" },
+    { label: "Confidentialité", href: "/legal/confidentialite" },
+    { label: "Conditions", href: "/legal/cgu" },
+    { label: "Mentions légales", href: "/legal/mentions" },
   ],
 };
 

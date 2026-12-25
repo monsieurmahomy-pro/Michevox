@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import BrandLogo from "@/components/brand/BrandLogo";
+import HoneypotField from "@/components/ui/honeypot-field";
 
 export default function RegisterForm() {
   const searchParams = useSearchParams();
@@ -20,6 +21,7 @@ export default function RegisterForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [inviteOwner, setInviteOwner] = useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -56,9 +58,15 @@ export default function RegisterForm() {
       setError("Le mot de passe doit contenir au moins 8 caractères");
       return;
     }
+    if (!acceptTerms) {
+      setError("Veuillez accepter les conditions d'utilisation");
+      return;
+    }
 
     setLoading(true);
     try {
+      const form = e.currentTarget as HTMLFormElement;
+      const companyUrl = String(new FormData(form).get("company_url") ?? "");
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -66,6 +74,8 @@ export default function RegisterForm() {
           name,
           email,
           password,
+          acceptTerms: true,
+          company_url: companyUrl,
           ...(inviteToken ? { inviteToken } : {}),
         }),
       });
@@ -114,7 +124,8 @@ export default function RegisterForm() {
                 L&apos;email doit correspondre à l&apos;invitation reçue.
               </div>
             )}
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 relative">
+              <HoneypotField />
               {error && (
                 <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
                   {error}
@@ -128,6 +139,8 @@ export default function RegisterForm() {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jean Dupont"
                   required
+                  minLength={2}
+                  autoComplete="name"
                 />
               </div>
               <div className="space-y-1.5">
@@ -139,6 +152,7 @@ export default function RegisterForm() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre@email.com"
                   required
+                  autoComplete="email"
                   readOnly={Boolean(inviteToken && email)}
                 />
               </div>
@@ -151,6 +165,8 @@ export default function RegisterForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Min. 8 caractères"
                   required
+                  minLength={8}
+                  autoComplete="new-password"
                 />
               </div>
               <div className="space-y-1.5">
@@ -162,8 +178,30 @@ export default function RegisterForm() {
                   onChange={(e) => setConfirm(e.target.value)}
                   placeholder="Répéter le mot de passe"
                   required
+                  minLength={8}
+                  autoComplete="new-password"
                 />
               </div>
+              <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4 rounded border-input"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  required
+                />
+                <span>
+                  J&apos;accepte les{" "}
+                  <Link href="/legal/cgu" className="text-primary underline underline-offset-2">
+                    conditions d&apos;utilisation
+                  </Link>{" "}
+                  et la{" "}
+                  <Link href="/legal/confidentialite" className="text-primary underline underline-offset-2">
+                    politique de confidentialité
+                  </Link>
+                  .
+                </span>
+              </label>
 
               <Button type="submit" loading={loading} className="w-full" size="lg">
                 {inviteToken ? "Rejoindre l'équipe" : "Créer mon compte"}

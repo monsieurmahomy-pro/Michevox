@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { getAccountOwnerId, isPermissionDenied, requirePermission } from "@/lib/account";
 import { assertCanCreateShop } from "@/lib/subscription";
+import { isReservedShopSlug } from "@/lib/shop-url";
 
 const shopSchema = z.object({
   name: z.string().min(2, "Le nom de boutique est requis"),
@@ -77,6 +78,12 @@ export async function POST(request: Request) {
     }
 
     const slug = parsed.data.slug.trim().toLowerCase();
+    if (isReservedShopSlug(slug)) {
+      return NextResponse.json(
+        { error: "Cette adresse est réservée. Choisissez un autre slug." },
+        { status: 400 }
+      );
+    }
     const existingBySlug = await prisma.shop.findUnique({ where: { slug } });
     if (existingBySlug && existingBySlug.id !== id) {
       return NextResponse.json({ error: "Ce slug est déjà pris" }, { status: 409 });

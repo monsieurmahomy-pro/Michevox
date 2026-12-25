@@ -1,7 +1,19 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { toStorefrontShop } from "@/lib/storefront/shop-payload";
 import StorefrontProductDetail from "@/components/shop/storefront/StorefrontProductDetail";
+import { shopPublicUrl } from "@/lib/shop-url";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string; id: string };
+}): Promise<Metadata> {
+  return {
+    alternates: { canonical: shopPublicUrl(params.slug, `/produit/${params.id}`) },
+  };
+}
 
 export default async function ShopProductPage({
   params,

@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import LoginForm from '@/components/auth/LoginForm'
+
+export const metadata: Metadata = {
+  title: "Connexion",
+  description: "Connectez-vous à votre espace vendeur Michevox.",
+  robots: { index: false, follow: true },
+};
 
 export default function LoginPage() {
   return (

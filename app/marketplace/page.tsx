@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import PlatformShell from "@/components/marketplace/PlatformShell";
 import MarketplaceCatalog from "@/components/marketplace/MarketplaceCatalog";
 import { listMarketplaceCategories, listMarketplaceProducts } from "@/lib/marketplace/queries";
 import { toMarketplaceCard } from "@/lib/marketplace/map-product";
+
+export const metadata: Metadata = {
+  title: "Marketplace",
+  description:
+    "Découvrez les produits des boutiques Michevox. Articles certifiés mis en avant, paiement Mobile Money et livraison en Guinée.",
+};
 
 export default async function MarketplacePage({
   searchParams,

@@ -7,6 +7,7 @@ import { resolveDeliveryZone } from "@/lib/delivery-policy";
 import { signPaymentSyncToken } from "@/lib/payment-sync-token";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { requireShopCustomer, syncContactFromOrder } from "@/lib/shop-customer-service";
+import { shopPublicUrl } from "@/lib/shop-url";
 
 const createOrderSchema = z.object({
   customerName: z.string().min(2),
@@ -177,8 +178,8 @@ export async function POST(
         currency: shop.currency,
         country: shop.country || "GN",
         merchantId: shop.lengoPayMerchantId ?? undefined,
-        returnUrl: `${appBaseUrl}/shop/${shop.slug}?order=${order.id}&paid=1&sync=${syncToken}`,
-        failureUrl: `${appBaseUrl}/shop/${shop.slug}?payment=failed`,
+        returnUrl: shopPublicUrl(shop.slug, "/", `?order=${order.id}&paid=1&sync=${syncToken}`),
+        failureUrl: shopPublicUrl(shop.slug, "/", "?payment=failed"),
         callbackUrl: `${appBaseUrl}/api/payments/lengopay/webhook`,
       });
 

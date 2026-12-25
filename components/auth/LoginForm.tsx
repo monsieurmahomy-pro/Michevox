@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import BrandLogo from "@/components/brand/BrandLogo";
+import HoneypotField from "@/components/ui/honeypot-field";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("");
@@ -21,13 +22,23 @@ export default function LoginForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Email invalide");
+      return;
+    }
+    if (!password) {
+      setError("Mot de passe requis");
+      return;
+    }
     setLoading(true);
 
     try {
+      const form = e.currentTarget as HTMLFormElement;
+      const companyUrl = String(new FormData(form).get("company_url") ?? "");
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, company_url: companyUrl }),
       });
       const data = await res.json();
 
@@ -64,7 +75,8 @@ export default function LoginForm() {
 
         <Card>
           <CardContent className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 relative">
+              <HoneypotField />
               {error && (
                 <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
                   {error}
@@ -79,6 +91,7 @@ export default function LoginForm() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="votre@email.com"
                   required
+                  autoComplete="email"
                 />
               </div>
               <div className="space-y-1.5">
@@ -98,6 +111,7 @@ export default function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
+                  autoComplete="current-password"
                 />
               </div>
 

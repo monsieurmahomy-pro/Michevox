@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { StorefrontState } from "@/components/shop/storefront/useStorefront";
 import { StorefrontAuthForm } from "@/components/shop/storefront/shared/StorefrontAuthModal";
+import { shopHref } from "@/lib/shop-url";
 
 type Variant = "light" | "dark";
 
@@ -142,7 +143,7 @@ export function CartCheckoutForm({
             </Button>
           </div>
           <Link
-            href={`/shop/${sf.shopSlug}/compte`}
+            href={shopHref(sf.shopSlug, "/compte")}
             className="text-xs text-primary underline mt-2 inline-block"
           >
             Mon compte — commandes & messages

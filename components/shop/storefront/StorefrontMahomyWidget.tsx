@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { StorefrontShop } from "@/lib/storefront/types";
+import { shopHref } from "@/lib/shop-url";
 
 type ChatMessage = {
   id: string;
@@ -198,7 +199,7 @@ export default function StorefrontMahomyWidget({
               <User className="h-3.5 w-3.5" />
               <span>Connectez-vous pour voir vos commandes.</span>
               <Link
-                href={`/shop/${shop.slug}?auth=login`}
+                href={shopHref(shop.slug, "/", "?auth=login")}
                 className="text-primary underline font-medium"
                 onClick={() => setOpen(false)}
               >

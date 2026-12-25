@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeCheck, Search } from "lucide-react";
 import PlatformShell from "@/components/marketplace/PlatformShell";
@@ -5,6 +6,12 @@ import BoutiquesDirectory from "@/components/marketplace/BoutiquesDirectory";
 import { listMarketplaceShops } from "@/lib/marketplace/queries";
 import { isShopCurrentlyCertified } from "@/lib/shop/certification-constants";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = {
+  title: "Boutiques",
+  description:
+    "Toutes les boutiques en ligne hébergées sur Michevox. Trouvez un vendeur, visitez sa vitrine en sous-domaine.",
+};
 
 export default async function BoutiquesPage({
   searchParams,

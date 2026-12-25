@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Image as ImageIcon, Store } from "lucide-react";
 import { excerptWords, formatCurrency } from "@/lib/utils";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
+import { shopHref } from "@/lib/shop-url";
+import { displayImageUrl } from "@/lib/cloudinary-transform";
 
 export type MarketplaceProduct = {
   id: string;
@@ -63,7 +65,7 @@ export default function MarketplaceProductCard({
         <Link href={href} className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-lg overflow-hidden bg-muted">
           {product.featuredImageUrl ? (
             <img
-              src={product.featuredImageUrl}
+              src={displayImageUrl(product.featuredImageUrl, 400)}
               alt={product.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
@@ -95,11 +97,11 @@ export default function MarketplaceProductCard({
           <div className="shrink-0 sm:text-right">
             <Price product={product} />
             <Link
-              href={`/shop/${product.shop.slug}`}
+              href={shopHref(product.shop.slug)}
               className="mt-1 text-xs text-muted-foreground inline-flex items-center gap-1.5 hover:text-foreground"
             >
               {product.shop.logoUrl ? (
-                <img src={product.shop.logoUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+                <img src={displayImageUrl(product.shop.logoUrl, 80)} alt={`Logo ${product.shop.name}`} className="h-5 w-5 rounded-full object-cover" />
               ) : (
                 <Store className="h-4 w-4" />
               )}
@@ -117,7 +119,7 @@ export default function MarketplaceProductCard({
       <Link href={href} className="relative aspect-[4/3] bg-muted overflow-hidden">
         {product.featuredImageUrl ? (
           <img
-            src={product.featuredImageUrl}
+            src={displayImageUrl(product.featuredImageUrl, 600)}
             alt={product.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
@@ -147,11 +149,11 @@ export default function MarketplaceProductCard({
           <Price product={product} />
         </div>
         <Link
-          href={`/shop/${product.shop.slug}`}
+          href={shopHref(product.shop.slug)}
           className="mt-auto pt-2 text-xs text-muted-foreground inline-flex items-center gap-1.5 hover:text-foreground"
         >
           {product.shop.logoUrl ? (
-            <img src={product.shop.logoUrl} alt="" className="h-4 w-4 rounded-full object-cover" />
+            <img src={displayImageUrl(product.shop.logoUrl, 80)} alt={`Logo ${product.shop.name}`} className="h-4 w-4 rounded-full object-cover" />
           ) : (
             <Store className="h-3.5 w-3.5" />
           )}

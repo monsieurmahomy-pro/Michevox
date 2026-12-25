@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { Banknote, Loader2 } from "lucide-react";
+import { shopHostLabel } from "@/lib/shop-url";
 
 type WithdrawalRow = {
   id: string;
@@ -97,7 +98,7 @@ export default function KpAdminWithdrawalsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {new Date(w.createdAt).toLocaleString("fr-FR")}
-                    {w.shop ? ` · /shop/${w.shop.slug}` : ""}
+                    {w.shop ? ` · ${shopHostLabel(w.shop.slug)}` : ""}
                   </p>
                 </CardHeader>
                 {w.status === "pending" && (

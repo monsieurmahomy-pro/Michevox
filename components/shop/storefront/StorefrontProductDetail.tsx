@@ -12,6 +12,7 @@ import ProductGallery from "@/components/marketplace/ProductGallery";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import { formatCurrency } from "@/lib/utils";
 import type { StorefrontShop } from "@/lib/storefront/types";
+import { platformUrl, shopHref } from "@/lib/shop-url";
 
 export default function StorefrontProductDetail({
   shop,
@@ -52,9 +53,9 @@ export default function StorefrontProductDetail({
     <main className="min-h-screen bg-gradient-to-b from-muted/40 to-background">
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
-          <Link href={`/shop/${shop.slug}`} className="flex items-center gap-2 min-w-0">
+          <Link href={shopHref(shop.slug)} className="flex items-center gap-2 min-w-0">
             {shop.logoUrl ? (
-              <img src={shop.logoUrl} alt="" className="h-9 w-9 rounded-xl object-cover" />
+              <img src={shop.logoUrl} alt={`Logo ${shop.name}`} className="h-9 w-9 rounded-xl object-cover" />
             ) : (
               <div className="h-9 w-9 rounded-xl flex items-center justify-center text-white" style={{ backgroundColor: accent }}>
                 <Store className="h-5 w-5" />
@@ -75,9 +76,9 @@ export default function StorefrontProductDetail({
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-12">
         <nav className="text-sm text-muted-foreground flex flex-wrap gap-2">
-          <Link href="/marketplace" className="hover:text-foreground">Marketplace</Link>
+          <Link href={platformUrl("/marketplace")} className="hover:text-foreground">Marketplace</Link>
           <span>/</span>
-          <Link href={`/shop/${shop.slug}`} className="hover:text-foreground">{shop.name}</Link>
+          <Link href={shopHref(shop.slug)} className="hover:text-foreground">{shop.name}</Link>
           <span>/</span>
           <span className="text-foreground line-clamp-1">{product.title}</span>
         </nav>
@@ -131,7 +132,7 @@ export default function StorefrontProductDetail({
                   product={item}
                   accent={accent}
                   currency={sf.currency}
-                  href={`/shop/${shop.slug}/produit/${item.id}`}
+                  href={shopHref(shop.slug, `/produit/${item.id}`)}
                   onAdd={() => sf.addToCart(item)}
                   discussHref={sf.createDiscussLink(item)}
                 />

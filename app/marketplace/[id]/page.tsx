@@ -10,6 +10,7 @@ import { isShopCurrentlyCertified } from "@/lib/shop/certification-constants";
 import { getMarketplaceProduct, getSimilarMarketplaceProducts } from "@/lib/marketplace/queries";
 import { toMarketplaceCard } from "@/lib/marketplace/map-product";
 import ProductGallery from "@/components/marketplace/ProductGallery";
+import { shopHref } from "@/lib/shop-url";
 
 export default async function MarketplaceProductPage({ params }: { params: { id: string } }) {
   const product = await getMarketplaceProduct(params.id);
@@ -42,9 +43,9 @@ export default async function MarketplaceProductPage({ params }: { params: { id:
               <p className="text-xs uppercase tracking-wider text-muted-foreground">{product.category.name}</p>
             )}
             <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{product.title}</h1>
-            <Link href={`/shop/${product.shop.slug}`} className="inline-flex items-center gap-2 text-sm hover:text-primary">
+            <Link href={shopHref(product.shop.slug)} className="inline-flex items-center gap-2 text-sm hover:text-primary">
               {product.shop.logoUrl ? (
-                <img src={product.shop.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+                <img src={product.shop.logoUrl} alt={`Logo ${product.shop.name}`} className="h-8 w-8 rounded-full object-cover" />
               ) : (
                 <Store className="h-5 w-5" />
               )}
@@ -72,10 +73,10 @@ export default async function MarketplaceProductPage({ params }: { params: { id:
             )}
             <div className="flex flex-wrap gap-3 pt-2">
               <Button asChild size="lg">
-                <Link href={`/shop/${product.shop.slug}/produit/${product.id}`}>Acheter dans la boutique</Link>
+                <Link href={shopHref(product.shop.slug, `/produit/${product.id}`)}>Acheter dans la boutique</Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
-                <Link href={`/shop/${product.shop.slug}`}>Voir la boutique</Link>
+                <Link href={shopHref(product.shop.slug)}>Voir la boutique</Link>
               </Button>
             </div>
           </div>

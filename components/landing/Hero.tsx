@@ -63,12 +63,12 @@ export default function Hero() {
           >
             <Button size="xl" variant="gradient" asChild>
               <Link href="/register">
-                Commencer gratuitement
+                Créer ma boutique — c&apos;est gratuit
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Link>
             </Button>
             <Button size="xl" variant="outline" asChild>
-              <Link href="#how-it-works">Voir la démo</Link>
+              <Link href="/boutiques">Voir les boutiques</Link>
             </Button>
           </motion.div>
 

@@ -17,3 +17,10 @@ export function cloudinaryTransform(url: string, transformation: string) {
 export function enhanceProductImageUrl(url: string, variant: ProductImageVariant = "hero") {
   return cloudinaryTransform(url, TRANSFORM_PRESETS[variant]);
 }
+
+/** Compression à l’affichage : WebP/AVIF auto, qualité auto, largeur limitée. */
+export function displayImageUrl(url: string | null | undefined, width = 800) {
+  if (!url) return url ?? "";
+  if (!url.includes("res.cloudinary.com")) return url;
+  return cloudinaryTransform(url, `f_auto,q_auto:good,c_limit,w_${width}`);
+}

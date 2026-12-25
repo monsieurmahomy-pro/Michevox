@@ -21,6 +21,7 @@ const patchSchema = z.object({
   paymentStatus: z
     .enum(["unpaid", "pending", "paid", "failed", "refunded", "free"])
     .optional(),
+  trackingNumber: z.string().max(80).optional().or(z.literal("")),
 });
 
 export async function PATCH(
@@ -59,7 +60,7 @@ export async function PATCH(
     );
   }
 
-  if (parsed.data.status || parsed.data.paymentStatus) {
+  if (parsed.data.status || parsed.data.paymentStatus || parsed.data.trackingNumber !== undefined) {
     await prisma.shopOrder.update({
       where: { id: params.id },
       data: {
@@ -67,8 +68,35 @@ export async function PATCH(
         ...(parsed.data.paymentStatus
           ? { paymentStatus: parsed.data.paymentStatus }
           : {}),
+        ...(parsed.data.trackingNumber !== undefined
+          ? { trackingNumber: parsed.data.trackingNumber.trim() || null }
+          : {}),
       },
     });
+  }
+
+  const becameShipped =
+    parsed.data.status === "shipped" && order.status !== "shipped";
+  if (becameShipped) {
+    const phone = order.customerPhone?.replace(/[^\d]/g, "") ?? "";
+    try {
+      const { getWhatsAppConfigStatus } = await import("@/lib/whatsapp-config");
+      const { sendWhatsAppTextMessage } = await import("@/lib/whatsapp");
+      const cfg = await getWhatsAppConfigStatus(order.shopId);
+      if (cfg.ready && phone.length >= 8) {
+        const tracking =
+          parsed.data.trackingNumber?.trim() || order.trackingNumber;
+        await sendWhatsAppTextMessage({
+          to: phone,
+          shopId: order.shopId,
+          body: `Votre commande chez ${order.shop.name} est en route${
+            tracking ? ` (suivi : ${tracking})` : ""
+          }. Merci pour votre confiance !`,
+        });
+      }
+    } catch (error) {
+      console.warn("[order] suivi WhatsApp", error);
+    }
   }
 
   const finalOrder = await prisma.shopOrder.findUnique({

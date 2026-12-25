@@ -12,11 +12,11 @@ function getJwtSecret() {
 }
 
 export function signAuthToken(payload: { userId: string; email: string; role: string }) {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d", algorithm: "HS256" });
 }
 
 export function verifyAuthToken(token: string) {
-  return jwt.verify(token, getJwtSecret()) as {
+  return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as {
     userId: string;
     email: string;
     role: string;

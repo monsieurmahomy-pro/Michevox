@@ -87,6 +87,14 @@ export async function reconcileShopOrderPayment(
       paymentReference,
       idempotencyKey: `lengopay-${paymentReference}`,
     });
+    if (order.customerUserId) {
+      const { earnLoyaltyPoints } = await import("@/lib/commerce/loyalty");
+      void earnLoyaltyPoints({
+        shopId: order.shopId,
+        customerUserId: order.customerUserId,
+        amount: order.totalAmount,
+      });
+    }
     return {
       ok: true,
       status: "held",
@@ -153,6 +161,14 @@ export async function processLengoPayShopOrderCallback(input: {
           paymentReference: input.payId,
         },
       });
+      if (order.customerUserId) {
+        const { earnLoyaltyPoints } = await import("@/lib/commerce/loyalty");
+        void earnLoyaltyPoints({
+          shopId: order.shopId,
+          customerUserId: order.customerUserId,
+          amount: order.totalAmount,
+        });
+      }
       return { ok: true, status: "held", duplicate: Boolean(result.duplicate) };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erreur escrow";

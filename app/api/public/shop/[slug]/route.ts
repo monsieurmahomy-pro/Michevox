@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { toStorefrontShop } from "@/lib/storefront/shop-payload";
 
 export async function GET(
   _request: Request,
@@ -17,6 +18,7 @@ export async function GET(
         include: {
           images: { orderBy: { position: "asc" } },
           tags: { include: { tag: true } },
+          category: { select: { id: true, name: true } },
         },
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
       },
@@ -30,5 +32,5 @@ export async function GET(
     );
   }
 
-  return NextResponse.json({ shop });
+  return NextResponse.json({ shop: toStorefrontShop(shop) });
 }

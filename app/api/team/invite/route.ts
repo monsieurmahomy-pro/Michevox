@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { getAccountOwnerId, isPermissionDenied, requirePermission } from "@/lib/account";
+import { isEmailConfigured, sendEmail, teamInviteEmailHtml } from "@/lib/email";
 
 const schema = z.object({
   email: z.string().email(),
@@ -99,5 +100,16 @@ export async function POST(request: Request) {
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3000";
   const inviteUrl = `${baseUrl}/register?invite=${inviteToken}`;
 
-  return NextResponse.json({ member, inviteUrl }, { status: 201 });
+  let emailSent = false;
+  if (isEmailConfigured()) {
+    const sent = await sendEmail({
+      to: email,
+      subject: "Invitation à rejoindre une équipe Michevox",
+      html: teamInviteEmailHtml(inviteUrl, user.email),
+      text: `Vous êtes invité sur Michevox. Créez votre compte : ${inviteUrl}`,
+    });
+    emailSent = sent.ok;
+  }
+
+  return NextResponse.json({ member, inviteUrl, emailSent }, { status: 201 });
 }

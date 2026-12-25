@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { uploadToCloudinary } from "@/lib/cloudinary-upload";
+import { isAllowedImageBytes } from "@/lib/image-sniff";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -15,6 +17,14 @@ export async function POST(request: Request) {
   const currentUser = await getCurrentUserFromCookie();
   if (!currentUser) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
+  }
+
+  const limited = rateLimit(`upload:${currentUser.userId}:${getRequestIp(request)}`, 30, 15 * 60 * 1000);
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Trop d'uploads. Réessayez dans quelques minutes." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfter) } }
+    );
   }
 
   try {
@@ -47,6 +57,13 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      if (!isAllowedImageBytes(header, file.type)) {
+        return NextResponse.json(
+          { error: "Fichier image invalide ou falsifié." },
+          { status: 400 }
+        );
+      }
     }
 
     const folder = "michevox/products";
@@ -65,6 +82,9 @@ export async function POST(request: Request) {
       message.includes("manquant") || message.includes("non configuré")
         ? 400
         : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json(
+      { error: status === 500 ? "Erreur upload" : message },
+      { status }
+    );
   }
 }

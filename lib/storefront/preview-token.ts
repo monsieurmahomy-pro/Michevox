@@ -17,7 +17,7 @@ export async function signShopPreviewToken(shopId: string, userId: string) {
 
 export async function verifyShopPreviewToken(token: string) {
   try {
-    const { payload } = await jwtVerify(token, secretKey());
+    const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"] });
     if (payload.purpose !== "shop-preview") return null;
     const shopId = String(payload.shopId ?? "");
     const userId = String(payload.userId ?? "");

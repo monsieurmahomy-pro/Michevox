@@ -22,6 +22,7 @@ const productSchema = z.object({
   stock: z.number().nullable().optional(),
   sku: z.string().nullable().optional(),
   galleryImages: z.array(z.string()).optional(),
+  promoEndsAt: z.string().nullable().optional(),
 });
 
 export async function GET(request: Request) {
@@ -144,6 +145,7 @@ export async function POST(request: Request) {
         isFeatured: parsed.data.isFeatured ?? false,
         stock: parsed.data.stock ?? null,
         sku: parsed.data.sku ?? null,
+        promoEndsAt: parsed.data.promoEndsAt ? new Date(parsed.data.promoEndsAt) : null,
         images: {
           create:
             parsed.data.galleryImages?.map((url, index) => ({

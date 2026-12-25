@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { notifyPlatformAdmins } from "@/lib/notifications";
 import { getRequestIp, isHoneypotFilled, rateLimit } from "@/lib/rate-limit";
+import { contactAckEmailHtml, emailLayout, escapeHtml, isEmailConfigured, sendEmail } from "@/lib/email";
+import { prisma } from "@/lib/prisma";
 
 const schema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -39,6 +41,39 @@ export async function POST(request: Request) {
     href: "/kp-admin",
     metadata: { email: parsed.data.email },
   });
+
+  if (isEmailConfigured()) {
+    const adminEmails = (
+      await prisma.user.findMany({
+        where: { role: "admin", isActive: true },
+        select: { email: true },
+      })
+    )
+      .map((a) => a.email)
+      .filter(Boolean);
+
+    const inbox = process.env.CONTACT_INBOX?.trim();
+    const recipients = inbox ? [inbox, ...adminEmails] : adminEmails;
+
+    if (recipients.length > 0) {
+      await sendEmail({
+        to: Array.from(new Set(recipients)),
+        subject: `Contact Michevox — ${parsed.data.name}`,
+        html: emailLayout(
+          `Message de ${parsed.data.name}`,
+          `<p style="margin:0 0 8px;">Email : ${escapeHtml(parsed.data.email)}</p>
+           <p style="margin:0;white-space:pre-wrap;">${escapeHtml(parsed.data.message)}</p>`
+        ),
+        text: `${parsed.data.name} <${parsed.data.email}>\n\n${parsed.data.message}`,
+      });
+    }
+
+    await sendEmail({
+      to: parsed.data.email,
+      subject: "Nous avons bien reçu votre message — Michevox",
+      html: contactAckEmailHtml(parsed.data.name),
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }

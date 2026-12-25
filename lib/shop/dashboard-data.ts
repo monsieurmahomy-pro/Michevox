@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getShopQuota } from "@/lib/subscription";
+import { redactShopSecrets } from "@/lib/shop/sanitize-shop";
 
 const MAX_PRODUCTS = 150;
 const MAX_ORDERS = 80;
@@ -23,7 +24,7 @@ export async function loadDashboardShopData(
 
   if (!activeShop) {
     return {
-      shops,
+      shops: shops.map(redactShopSecrets),
       activeShopId: null as string | null,
       products: [],
       orders: [],
@@ -63,7 +64,7 @@ export async function loadDashboardShopData(
   ]);
 
   return {
-    shops,
+    shops: shops.map(redactShopSecrets),
     activeShopId: activeShop.id,
     products: products.map((p) => ({
       ...p,

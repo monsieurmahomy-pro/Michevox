@@ -5,6 +5,8 @@ import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { getAccountOwnerId, isPermissionDenied, requirePermission } from "@/lib/account";
 import { assertCanCreateShop } from "@/lib/subscription";
 import { isReservedShopSlug } from "@/lib/shop-url";
+import { optionalHttpsMediaUrl } from "@/lib/allowed-media";
+import { redactShopSecrets } from "@/lib/shop/sanitize-shop";
 
 const shopSchema = z.object({
   name: z.string().min(2, "Le nom de boutique est requis"),
@@ -13,8 +15,16 @@ const shopSchema = z.object({
     .min(3, "Le slug doit contenir au moins 3 caractères")
     .regex(/^[a-z0-9-]+$/, "Slug: lettres minuscules, chiffres et tirets uniquement"),
   description: z.string().optional().or(z.literal("")),
-  logoUrl: z.string().url("URL logo invalide").optional().or(z.literal("")),
-  bannerUrl: z.string().url("URL bannière invalide").optional().or(z.literal("")),
+  logoUrl: z
+    .string()
+    .optional()
+    .or(z.literal(""))
+    .refine(optionalHttpsMediaUrl, "Le logo doit provenir d'un upload Michevox"),
+  bannerUrl: z
+    .string()
+    .optional()
+    .or(z.literal(""))
+    .refine(optionalHttpsMediaUrl, "La bannière doit provenir d'un upload Michevox"),
   whatsappPhone: z.string().optional().or(z.literal("")),
   whatsappPhoneNumberId: z.string().optional().or(z.literal("")),
   whatsappAccessToken: z.string().optional().or(z.literal("")),
@@ -48,7 +58,7 @@ export async function GET(request: Request) {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json({ shops });
+  return NextResponse.json({ shops: shops.map(redactShopSecrets) });
 }
 
 export async function POST(request: Request) {
@@ -89,7 +99,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ce slug est déjà pris" }, { status: 409 });
     }
 
-    const data = {
+    const token = parsed.data.whatsappAccessToken?.trim() || "";
+    const data: {
+      name: string;
+      slug: string;
+      description: string | null;
+      logoUrl: string | null;
+      bannerUrl: string | null;
+      whatsappPhone: string | null;
+      whatsappPhoneNumberId: string | null;
+      whatsappAccessToken?: string | null;
+      isPublished: boolean;
+      currency: string;
+      themeColor: string;
+    } = {
       name: parsed.data.name.trim(),
       slug,
       description: parsed.data.description?.trim() || null,
@@ -97,11 +120,13 @@ export async function POST(request: Request) {
       bannerUrl: parsed.data.bannerUrl?.trim() || null,
       whatsappPhone: parsed.data.whatsappPhone?.trim() || null,
       whatsappPhoneNumberId: parsed.data.whatsappPhoneNumberId?.trim() || null,
-      whatsappAccessToken: parsed.data.whatsappAccessToken?.trim() || null,
       isPublished: parsed.data.isPublished ?? false,
       currency: parsed.data.currency ?? "XOF",
       themeColor: parsed.data.themeColor ?? "#25D366",
     };
+    if (token) {
+      data.whatsappAccessToken = token;
+    }
 
     const ownerId = await getAccountOwnerId(currentUser.userId);
 
@@ -130,9 +155,19 @@ export async function POST(request: Request) {
       await prisma.$transaction(async (tx) => {
         await getOrCreateShopWallet(tx, shop!.id, shop!.currency);
       });
+      await prisma.shopCoupon.create({
+        data: {
+          shopId: shop.id,
+          code: "BIENVENUE10",
+          discountType: "percentage",
+          discountValue: 10,
+          firstOrderOnly: true,
+          isActive: true,
+        },
+      }).catch(() => undefined);
     }
 
-    return NextResponse.json({ shop });
+    return NextResponse.json({ shop: redactShopSecrets(shop) });
   } catch {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }

@@ -50,13 +50,15 @@ export default function CustomerAccountPage({ slug }: { slug: string }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loyalty, setLoyalty] = useState<{ points: number; currency: string } | null>(null);
 
   async function load() {
     setLoading(true);
-    const [meRes, ordersRes, msgRes] = await Promise.all([
+    const [meRes, ordersRes, msgRes, loyRes] = await Promise.all([
       fetch(`/api/public/shop/${slug}/auth/me`, { credentials: "include" }),
       fetch(`/api/customer/shop/${slug}/orders`, { credentials: "include" }),
       fetch(`/api/customer/shop/${slug}/messages`, { credentials: "include" }),
+      fetch(`/api/customer/shop/${slug}/loyalty`, { credentials: "include" }),
     ]);
     if (meRes.ok) {
       const me = await meRes.json();
@@ -69,6 +71,10 @@ export default function CustomerAccountPage({ slug }: { slug: string }) {
     if (msgRes.ok) {
       const d = await msgRes.json();
       setMessages(d.messages ?? []);
+    }
+    if (loyRes.ok) {
+      const d = await loyRes.json();
+      setLoyalty({ points: d.points ?? 0, currency: d.currency ?? "XOF" });
     }
     setLoading(false);
   }
@@ -151,6 +157,11 @@ export default function CustomerAccountPage({ slug }: { slug: string }) {
           <p className="text-muted-foreground text-sm mt-1">
             Commandes, remboursements et échanges avec la boutique
           </p>
+          {loyalty && (
+            <p className="text-sm mt-2 font-medium text-primary">
+              Fidélité : {loyalty.points} point(s) — 100 points = {formatCurrency(1000, loyalty.currency)} de réduction
+            </p>
+          )}
         </div>
 
         <div className="flex gap-2 flex-wrap">

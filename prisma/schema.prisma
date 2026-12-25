@@ -46,6 +46,9 @@ model User {
   assignedShopTasks ShopTask[] @relation("AssignedShopTasks")
   createdShopTasks  ShopTask[] @relation("CreatedShopTasks")
   shopCertifications ShopCertification[]
+  productReviews ShopProductReview[]
+  loyaltyAccounts ShopLoyaltyAccount[]
+  abandonedCarts ShopAbandonedCart[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -415,6 +418,9 @@ model Shop {
   shopCustomers ShopCustomer[]
   refundRequests RefundRequest[]
   shopTasks    ShopTask[]
+  reviews      ShopProductReview[]
+  loyaltyAccounts ShopLoyaltyAccount[]
+  abandonedCarts ShopAbandonedCart[]
 
   @@index([userId])
   @@index([whatsappPhoneNumberId])
@@ -526,6 +532,7 @@ model ShopProduct {
   stock            Int?     // null = unlimited
   sku              String?
   weight           Float?
+  promoEndsAt      DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -534,6 +541,7 @@ model ShopProduct {
   images   ShopProductImage[]
   tags     ShopProductTag[]
   items    ShopOrderItem[]
+  reviews  ShopProductReview[]
 
   @@index([shopId, createdAt])
   @@index([categoryId])
@@ -561,12 +569,66 @@ model ShopCoupon {
   maxUses       Int?
   usedCount     Int       @default(0)
   isActive      Boolean   @default(true)
+  firstOrderOnly Boolean  @default(false)
   expiresAt     DateTime?
   createdAt     DateTime  @default(now())
 
   shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
   @@unique([shopId, code])
+}
+
+model ShopProductReview {
+  id             String   @id @default(cuid())
+  shopId         String
+  productId      String
+  customerUserId String
+  rating         Int
+  body           String?
+  imageUrl       String?
+  isPublished    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  shop     Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product  ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customer User        @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, customerUserId])
+  @@index([shopId, productId])
+}
+
+model ShopLoyaltyAccount {
+  id             String   @id @default(cuid())
+  shopId         String
+  customerUserId String
+  points         Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  shop     Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer User @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, customerUserId])
+}
+
+model ShopAbandonedCart {
+  id             String    @id @default(cuid())
+  shopId         String
+  customerUserId String
+  customerName   String
+  customerPhone  String?
+  customerEmail  String?
+  itemsJson      String
+  subtotal       Float     @default(0)
+  reminderSentAt DateTime?
+  recoveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  shop     Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  customer User @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, customerUserId])
+  @@index([shopId, recoveredAt, reminderSentAt])
 }
 
 // ─── ORDERS & PAYMENTS ─────────────────────────────────────────

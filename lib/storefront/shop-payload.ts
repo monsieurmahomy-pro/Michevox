@@ -30,11 +30,13 @@ type ShopWithRelations = {
     title: string;
     price: number | null;
     promoPrice: number | null;
+    promoEndsAt?: Date | string | null;
     description: string | null;
     featuredImageUrl: string | null;
     status: string;
     allowNegotiation: boolean;
     isFeatured: boolean;
+    stock?: number | null;
     categoryId: string | null;
     category?: { id: string; name: string } | null;
     images?: { id: string; imageUrl: string }[];
@@ -73,11 +75,17 @@ export function toStorefrontShop(shop: ShopWithRelations): StorefrontShop {
       title: p.title,
       price: p.price,
       promoPrice: p.promoPrice,
+      promoEndsAt: p.promoEndsAt
+        ? typeof p.promoEndsAt === "string"
+          ? p.promoEndsAt
+          : p.promoEndsAt.toISOString()
+        : null,
       description: p.description,
       featuredImageUrl: p.featuredImageUrl,
       status: p.status,
       allowNegotiation: p.allowNegotiation,
       isFeatured: p.isFeatured,
+      stock: p.stock ?? null,
       categoryId: p.categoryId,
       categoryName: p.category?.name ?? null,
       images: p.images ?? [],

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { CartItem, StorefrontProduct, StorefrontShop } from "@/lib/storefront/types";
+import { effectiveUnitPrice } from "@/lib/commerce/pricing";
 
 export type StorefrontCustomer = {
   id: string;
@@ -34,6 +35,14 @@ export function useStorefront(shop: StorefrontShop) {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState<string | "all" | "featured">("all");
+  const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountAmount: number;
+  } | null>(null);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [redeemPoints, setRedeemPoints] = useState(0);
 
   const currency = shop.currency ?? "XOF";
   const accent = shop.themeColor ?? "#25D366";
@@ -67,6 +76,59 @@ export function useStorefront(shop: StorefrontShop) {
   useEffect(() => {
     void loadCustomer();
   }, [shop.slug]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`michevox_cart_${shop.id}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as CartItem[];
+      if (Array.isArray(parsed) && parsed.length) setCart(parsed);
+    } catch {
+      /* ignore */
+    }
+  }, [shop.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`michevox_cart_${shop.id}`, JSON.stringify(cart));
+    } catch {
+      /* ignore */
+    }
+  }, [cart, shop.id]);
+
+  useEffect(() => {
+    if (!customer) return;
+    const t = setTimeout(() => {
+      void fetch(`/api/public/shop/${shop.slug}/cart`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart,
+          subtotal: cart.reduce(
+            (s, i) => s + (i.unitPrice == null ? 0 : i.unitPrice * i.quantity),
+            0
+          ),
+        }),
+      });
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [cart, customer, shop.slug]);
+
+  useEffect(() => {
+    if (!customer) {
+      setLoyaltyPoints(0);
+      return;
+    }
+    void (async () => {
+      const res = await fetch(`/api/customer/shop/${shop.slug}/loyalty`, {
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { points?: number };
+      setLoyaltyPoints(data.points ?? 0);
+    })();
+  }, [customer, shop.slug]);
 
   useEffect(() => {
     if (authQuery === "login" || authQuery === "register") {
@@ -160,8 +222,7 @@ export function useStorefront(shop: StorefrontShop) {
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 
   function addToCart(product: StorefrontProduct) {
-    const unitPrice =
-      product.status === "free" ? null : product.promoPrice ?? product.price ?? 0;
+    const unitPrice = effectiveUnitPrice(product);
     setCart((prev) => {
       const existing = prev.find((item) => item.productId === product.id);
       if (existing) {
@@ -270,6 +331,8 @@ export function useStorefront(shop: StorefrontShop) {
           deliveryAddress,
           acceptTerms: true,
           notes,
+          couponCode: appliedCoupon?.code ?? "",
+          redeemPoints,
           items: cart.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
@@ -298,6 +361,14 @@ export function useStorefront(shop: StorefrontShop) {
         : "";
       setSuccess(`Commande enregistrée ! Suivez-la dans Mon compte.${confirmHint}`);
       setCart([]);
+      setAppliedCoupon(null);
+      setCouponInput("");
+      setRedeemPoints(0);
+      try {
+        localStorage.removeItem(`michevox_cart_${shop.id}`);
+      } catch {
+        /* ignore */
+      }
     } catch {
       setError("Erreur réseau, veuillez réessayer.");
     } finally {
@@ -369,6 +440,36 @@ export function useStorefront(shop: StorefrontShop) {
     featured,
     filteredProducts,
     total,
+    couponInput,
+    setCouponInput,
+    couponError,
+    appliedCoupon,
+    applyCoupon: async () => {
+      setCouponError("");
+      const res = await fetch(`/api/public/shop/${shop.slug}/coupon`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: couponInput, subtotal: total }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAppliedCoupon(null);
+        setCouponError(data.error ?? "Code invalide");
+        return;
+      }
+      setAppliedCoupon({
+        code: data.coupon.code,
+        discountAmount: data.coupon.discountAmount,
+      });
+    },
+    loyaltyPoints,
+    redeemPoints,
+    setRedeemPoints,
+    payableTotal: Math.max(
+      0,
+      total - (appliedCoupon?.discountAmount ?? 0) - redeemPoints * 10
+    ),
     cartCount,
     addToCart,
     updateQuantity,

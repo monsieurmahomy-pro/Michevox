@@ -15,6 +15,8 @@ import {
   waitHumanDelay,
 } from "@/lib/anti-ban";
 import { getAccountOwnerId } from "@/lib/account";
+import { isAllowedMediaUrl } from "@/lib/allowed-media";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
 
 const sendSchema = z
   .object({
@@ -22,7 +24,11 @@ const sendSchema = z
     shopId: z.string().optional().nullable(),
     body: z.string().max(4096).optional(),
     messageType: z.enum(["text", "image", "document", "audio"]).default("text"),
-    mediaUrl: z.string().url().optional(),
+    mediaUrl: z
+      .string()
+      .url()
+      .refine(isAllowedMediaUrl, "URL média non autorisée")
+      .optional(),
     filename: z.string().max(255).optional(),
   })
   .superRefine((data, ctx) => {
@@ -102,6 +108,18 @@ export async function POST(request: Request) {
   const currentUser = await getCurrentUserFromCookie();
   if (!currentUser) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
+  }
+
+  const limited = rateLimit(
+    `wa-send:${currentUser.userId}:${getRequestIp(request)}`,
+    40,
+    5 * 60 * 1000
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Trop de messages envoyés. Patientez quelques minutes." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfter) } }
+    );
   }
 
   let bodyJson: unknown;

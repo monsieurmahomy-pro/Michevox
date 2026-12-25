@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
 import { loginShopCustomer } from "@/lib/shop-customer-service";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   email: z.string().email(),
@@ -12,6 +13,18 @@ export async function POST(
   request: Request,
   { params }: { params: { slug: string } }
 ) {
+  const limited = rateLimit(
+    `shop-login:${params.slug}:${getRequestIp(request)}`,
+    8,
+    15 * 60 * 1000
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Trop de tentatives. Réessayez plus tard." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfter) } }
+    );
+  }
+
   try {
     const body = await request.json();
     const parsed = schema.safeParse(body);

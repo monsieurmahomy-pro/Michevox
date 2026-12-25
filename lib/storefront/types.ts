@@ -5,11 +5,13 @@ export type StorefrontProduct = {
   title: string;
   price: number | null;
   promoPrice: number | null;
+  promoEndsAt?: string | null;
   description: string | null;
   featuredImageUrl: string | null;
   status: string;
   allowNegotiation: boolean;
   isFeatured?: boolean;
+  stock?: number | null;
   categoryId?: string | null;
   categoryName?: string | null;
   images?: { id: string; imageUrl: string }[];

@@ -22,6 +22,7 @@ export default function TeamManager() {
   const [members, setMembers] = useState<Member[]>([]);
   const [form, setForm] = useState({ email: "", name: "", role: "agent" });
   const [lastInviteUrl, setLastInviteUrl] = useState("");
+  const [inviteEmailed, setInviteEmailed] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
@@ -42,9 +43,10 @@ export default function TeamManager() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
-    const data = (await res.json()) as { inviteUrl?: string; error?: string };
+    const data = (await res.json()) as { inviteUrl?: string; emailSent?: boolean; error?: string };
     if (data.inviteUrl) {
       setLastInviteUrl(data.inviteUrl);
+      setInviteEmailed(Boolean(data.emailSent));
       setForm({ email: "", name: "", role: "agent" });
       await load();
     }
@@ -93,11 +95,18 @@ export default function TeamManager() {
             <Button type="submit">Envoyer l&apos;invitation</Button>
           </form>
           {lastInviteUrl && (
-            <div className="mt-4 p-3 rounded-lg bg-muted text-sm flex items-center gap-2">
-              <span className="truncate flex-1">{lastInviteUrl}</span>
-              <Button type="button" size="sm" variant="outline" onClick={() => void copyInvite()}>
-                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              </Button>
+            <div className="mt-4 p-3 rounded-lg bg-muted text-sm space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {inviteEmailed
+                  ? "Invitation envoyée par email. Vous pouvez aussi copier le lien."
+                  : "Email non configuré : copiez ce lien et envoyez-le à votre agent."}
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="truncate flex-1">{lastInviteUrl}</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => void copyInvite()}>
+                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

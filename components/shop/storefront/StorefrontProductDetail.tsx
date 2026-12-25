@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShoppingCart, Store } from "lucide-react";
+import { MessageCircle, Share2, ShoppingCart, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStorefront } from "@/components/shop/storefront/useStorefront";
 import StorefrontCart from "@/components/shop/storefront/StorefrontCart";
@@ -12,6 +12,9 @@ import ProductGallery from "@/components/marketplace/ProductGallery";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import { formatCurrency } from "@/lib/utils";
 import type { StorefrontShop } from "@/lib/storefront/types";
+import ProductReviews from "@/components/shop/storefront/shared/ProductReviews";
+import FlashCountdown from "@/components/shop/storefront/shared/FlashCountdown";
+import { isFlashSaleActive } from "@/lib/commerce/pricing";
 import { platformUrl, shopHref } from "@/lib/shop-url";
 
 export default function StorefrontProductDetail({
@@ -47,7 +50,10 @@ export default function StorefrontProductDetail({
     .slice(0, 10);
 
   const hasPromo =
-    product.promoPrice != null && product.price != null && product.promoPrice < product.price;
+    product.promoPrice != null &&
+    product.price != null &&
+    product.promoPrice < product.price &&
+    isFlashSaleActive(product.promoEndsAt);
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-muted/40 to-background">
@@ -94,6 +100,7 @@ export default function StorefrontProductDetail({
               {product.status === "free" ? (
                 <p className="text-2xl font-bold text-emerald-600">Gratuit</p>
               ) : hasPromo ? (
+                <div className="space-y-2">
                 <div className="flex items-baseline gap-3">
                   <p className="text-3xl font-bold" style={{ color: accent }}>
                     {formatCurrency(product.promoPrice!, sf.currency)}
@@ -102,6 +109,8 @@ export default function StorefrontProductDetail({
                     {formatCurrency(product.price ?? 0, sf.currency)}
                   </p>
                 </div>
+                {product.promoEndsAt && <FlashCountdown endsAt={product.promoEndsAt} />}
+                </div>
               ) : (
                 <p className="text-3xl font-bold">{formatCurrency(product.price ?? 0, sf.currency)}</p>
               )}
@@ -109,6 +118,10 @@ export default function StorefrontProductDetail({
             {product.description && (
               <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{product.description}</p>
             )}
+            {product.stock != null && product.stock > 0 && product.stock <= 5 && product.status !== "out_of_stock" && (
+              <p className="text-sm font-medium text-amber-700">Plus que {product.stock} en stock — commandez vite.</p>
+            )}
+            <div className="flex flex-wrap gap-2">
             <Button
               size="lg"
               className="w-full sm:w-auto"
@@ -119,8 +132,46 @@ export default function StorefrontProductDetail({
               <ShoppingCart className="h-4 w-4 mr-2" />
               {product.status === "out_of_stock" ? "Rupture de stock" : "Ajouter au panier"}
             </Button>
+            {sf.createDiscussLink(product) !== "#" && (
+              <Button size="lg" variant="outline" asChild>
+                <a href={sf.createDiscussLink(product)} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  Discuter sur WhatsApp
+                </a>
+              </Button>
+            )}
+            <Button
+              size="lg"
+              variant="outline"
+              type="button"
+              onClick={() => {
+                const url = window.location.href;
+                const text = `${product.title} chez ${shop.name}`;
+                if (navigator.share) {
+                  void navigator.share({ title: product.title, text, url }).catch(() => {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank", "noopener,noreferrer");
+                  });
+                  return;
+                }
+                window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, "_blank", "noopener,noreferrer");
+              }}
+            >
+              <Share2 className="h-4 w-4 mr-2" />
+              Partager
+            </Button>
+            </div>
           </div>
         </div>
+
+        <ProductReviews
+          slug={shop.slug}
+          productId={product.id}
+          accent={accent}
+          currency={sf.currency}
+          onAdd={(p) => sf.addToCart(p)}
+          discussHref={(p) => sf.createDiscussLink(p)}
+          canReview={Boolean(sf.customer)}
+        />
 
         {similar.length > 0 && (
           <section className="space-y-4">

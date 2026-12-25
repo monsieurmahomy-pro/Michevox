@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { setAuthCookie, signAuthToken } from "@/lib/auth";
 import { registerShopCustomer } from "@/lib/shop-customer-service";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -15,6 +16,18 @@ export async function POST(
   request: Request,
   { params }: { params: { slug: string } }
 ) {
+  const limited = rateLimit(
+    `shop-register:${params.slug}:${getRequestIp(request)}`,
+    5,
+    15 * 60 * 1000
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Trop d'inscriptions depuis cette adresse. Réessayez plus tard." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfter) } }
+    );
+  }
+
   try {
     const body = await request.json();
     const parsed = schema.safeParse(body);

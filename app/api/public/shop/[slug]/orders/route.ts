@@ -8,6 +8,19 @@ import { signPaymentSyncToken } from "@/lib/payment-sync-token";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { requireShopCustomer, syncContactFromOrder } from "@/lib/shop-customer-service";
 import { shopPublicUrl } from "@/lib/shop-url";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
+import { notifyNewShopOrder } from "@/lib/order-notify";
+import { effectiveUnitPrice } from "@/lib/commerce/pricing";
+import { incrementCouponUse, previewCoupon } from "@/lib/commerce/coupons";
+import {
+  discountFromPoints,
+  getLoyaltyBalance,
+  maxRedeemablePoints,
+  earnLoyaltyPoints,
+  redeemLoyaltyPoints,
+} from "@/lib/commerce/loyalty";
+import { markCartRecovered } from "@/lib/commerce/abandoned-cart";
+import { notifyLowStockIfNeeded } from "@/lib/commerce/often-bought";
 
 const createOrderSchema = z.object({
   customerName: z.string().min(2),
@@ -27,12 +40,26 @@ const createOrderSchema = z.object({
       })
     )
     .min(1),
+  couponCode: z.string().max(24).optional().or(z.literal("")),
+  redeemPoints: z.number().int().min(0).max(100000).optional(),
 });
 
 export async function POST(
   request: Request,
   { params }: { params: { slug: string } }
 ) {
+  const limited = rateLimit(
+    `shop-order:${params.slug}:${getRequestIp(request)}`,
+    10,
+    15 * 60 * 1000
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Trop de commandes. Réessayez dans quelques minutes." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfter) } }
+    );
+  }
+
   try {
     const body = await request.json();
     const parsed = createOrderSchema.safeParse(body);
@@ -51,6 +78,7 @@ export async function POST(
             status: true,
             price: true,
             promoPrice: true,
+            promoEndsAt: true,
             stock: true,
           },
         },
@@ -112,10 +140,7 @@ export async function POST(
         throw new Error(`Stock insuffisant pour "${product.title}"`);
       }
 
-      const unitPrice =
-        product.status === "free"
-          ? null
-          : product.promoPrice ?? product.price ?? 0;
+      const unitPrice = effectiveUnitPrice(product);
       const lineTotal = unitPrice === null ? null : unitPrice * item.quantity;
       if (lineTotal) totalAmount += lineTotal;
 
@@ -127,6 +152,35 @@ export async function POST(
         lineTotal,
       };
     });
+
+    let discountAmount = 0;
+    let couponCode: string | null = null;
+    const code = parsed.data.couponCode?.trim();
+    if (code) {
+      const preview = await previewCoupon({
+        shopId: shop.id,
+        code,
+        subtotal: totalAmount,
+        customerUserId,
+      });
+      if (!preview.ok) {
+        return NextResponse.json({ error: preview.error }, { status: 400 });
+      }
+      discountAmount += preview.coupon.discountAmount;
+      couponCode = preview.coupon.code;
+    }
+
+    let pointsUsed = 0;
+    const wantPoints = parsed.data.redeemPoints ?? 0;
+    if (wantPoints > 0) {
+      const balance = await getLoyaltyBalance(shop.id, customerUserId);
+      const afterCoupon = Math.max(0, totalAmount - discountAmount);
+      const allowed = maxRedeemablePoints(afterCoupon, balance);
+      pointsUsed = Math.min(wantPoints, allowed);
+      discountAmount += discountFromPoints(pointsUsed);
+    }
+    discountAmount = Math.min(discountAmount, totalAmount);
+    const payableTotal = Math.max(0, totalAmount - discountAmount);
 
     const deliveryConfirmToken = generateDeliveryConfirmToken();
     const appBaseUrl = process.env.APP_BASE_URL ?? "http://localhost:3000";
@@ -147,8 +201,10 @@ export async function POST(
         deliveryAddress: parsed.data.deliveryAddress?.trim() || null,
         deliveryZone,
         notes: parsed.data.notes?.trim() || null,
-        paymentStatus: totalAmount > 0 ? "pending" : "free",
-        totalAmount,
+        paymentStatus: payableTotal > 0 ? "pending" : "free",
+        totalAmount: payableTotal,
+        discountAmount,
+        couponCode,
         currency: shop.currency,
         deliveryConfirmToken,
         items: { create: orderItemsData },
@@ -159,6 +215,18 @@ export async function POST(
     const confirmDeliveryUrl = `${appBaseUrl}/order/confirm/${deliveryConfirmToken}`;
 
     // Decrement stock
+    if (couponCode) {
+      await incrementCouponUse(shop.id, couponCode);
+    }
+    if (pointsUsed > 0) {
+      await redeemLoyaltyPoints({
+        shopId: shop.id,
+        customerUserId,
+        points: pointsUsed,
+      });
+    }
+    await markCartRecovered(shop.id, customerUserId);
+
     for (const item of parsed.data.items) {
       const product = productMap.get(item.productId);
       if (product?.stock !== null && product?.stock !== undefined) {
@@ -166,15 +234,20 @@ export async function POST(
           where: { id: item.productId },
           data: { stock: { decrement: item.quantity } },
         });
+        void notifyLowStockIfNeeded({
+          shopId: shop.id,
+          productId: item.productId,
+          title: product.title,
+        });
       }
     }
 
     let checkoutUrl: string | null = null;
-    if (totalAmount > 0 && isLengoPayEnabled()) {
+    if (payableTotal > 0 && isLengoPayEnabled()) {
       const syncToken = signPaymentSyncToken(order.id);
       const checkout = await createLengoPayCheckout({
         orderId: order.id,
-        amount: totalAmount,
+        amount: payableTotal,
         currency: shop.currency,
         country: shop.country || "GN",
         merchantId: shop.lengoPayMerchantId ?? undefined,
@@ -194,12 +267,43 @@ export async function POST(
       });
     }
 
+    const itemSummary = order.items
+      .map((item) => `${item.quantity}× ${item.titleSnapshot}`)
+      .join("\n");
+
+    if (payableTotal === 0) {
+      void earnLoyaltyPoints({
+        shopId: shop.id,
+        customerUserId,
+        amount: totalAmount,
+      });
+    }
+
+    void notifyNewShopOrder({
+      shopId: shop.id,
+      shopName: shop.name,
+      shopSlug: shop.slug,
+      ownerUserId: shop.userId,
+      whatsappPhone: shop.whatsappPhone,
+      orderId: order.id,
+      customerName,
+      customerPhone,
+      customerEmail,
+      totalAmount: payableTotal,
+      currency: shop.currency,
+      itemSummary,
+    }).catch((error) => console.error("[orders] notify", error));
+
     return NextResponse.json(
       { order, checkoutUrl, confirmDeliveryUrl },
       { status: 201 }
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur serveur";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const clientSafe = /stock insuffisant|produit introuvable/i.test(message);
+    return NextResponse.json(
+      { error: clientSafe ? message : "Erreur serveur" },
+      { status: clientSafe ? 400 : 500 }
+    );
   }
 }

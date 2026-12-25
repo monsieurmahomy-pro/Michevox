@@ -26,6 +26,8 @@ import {
   FolderTree,
   Palette,
   Sparkles,
+  Copy,
+  TicketPercent,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +44,8 @@ import ShopCertificationCard from "@/components/shop/ShopCertificationCard";
 import AiProductCreator from "@/components/shop/AiProductCreator";
 import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import { shopHostLabel, shopHref } from "@/lib/shop-url";
+import ShopCouponsPanel from "@/components/shop/ShopCouponsPanel";
+import ShopAbandonedCartsPanel from "@/components/shop/ShopAbandonedCartsPanel";
 
 type Shop = {
   id: string;
@@ -52,7 +56,7 @@ type Shop = {
   bannerUrl: string | null;
   whatsappPhone: string | null;
   whatsappPhoneNumberId: string | null;
-  whatsappAccessToken: string | null;
+  whatsappTokenConfigured?: boolean;
   isPublished: boolean;
   isCertified?: boolean;
   certifiedAt?: string | Date | null;
@@ -76,6 +80,7 @@ type Product = {
   isFeatured: boolean;
   stock: number | null;
   sku: string | null;
+  promoEndsAt?: string | Date | null;
   images: ProductImage[];
 };
 
@@ -117,7 +122,7 @@ type ShopTag = {
   _count?: { products: number };
 };
 
-type Tab = "shops" | "appearance" | "products" | "categories" | "tags" | "orders";
+type Tab = "shops" | "appearance" | "products" | "categories" | "tags" | "orders" | "growth";
 
 const defaultShopForm = {
   id: "",
@@ -149,6 +154,7 @@ const defaultProductForm = {
   sku: "",
   galleryImages: [] as string[],
   tagIds: [] as string[],
+  promoEndsAt: "",
 };
 
 const defaultCategoryForm = { name: "", parentId: "" };
@@ -221,6 +227,7 @@ export default function ShopManager({
   const [savingShop, setSavingShop] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [copiedShopUrl, setCopiedShopUrl] = useState(false);
 
   // Product form
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -346,7 +353,7 @@ export default function ShopManager({
       bannerUrl: shop.bannerUrl ?? "",
       whatsappPhone: shop.whatsappPhone ?? "",
       whatsappPhoneNumberId: shop.whatsappPhoneNumberId ?? "",
-      whatsappAccessToken: shop.whatsappAccessToken ?? "",
+      whatsappAccessToken: "",
       isPublished: shop.isPublished,
       currency: shop.currency,
       themeColor: shop.themeColor,
@@ -429,6 +436,9 @@ export default function ShopManager({
       sku: product.sku ?? "",
       galleryImages: product.images.map((img) => img.imageUrl),
       tagIds: (product as Product & { tagIds?: string[] }).tagIds ?? [],
+      promoEndsAt: product.promoEndsAt
+        ? new Date(product.promoEndsAt).toISOString().slice(0, 16)
+        : "",
     });
     setIsProductModalOpen(true);
     setError("");
@@ -454,6 +464,9 @@ export default function ShopManager({
       categoryId: productForm.categoryId || null,
       tagIds: productForm.tagIds,
       galleryImages: productForm.galleryImages,
+      promoEndsAt: productForm.promoEndsAt
+        ? new Date(productForm.promoEndsAt).toISOString()
+        : null,
     };
 
     const isEdit = Boolean(editingProductId);
@@ -490,11 +503,18 @@ export default function ShopManager({
   }
 
   async function updateOrderStatus(orderId: string, status: string) {
+    let trackingNumber: string | undefined;
+    if (status === "shipped") {
+      trackingNumber = window.prompt("N° de suivi colis (optionnel)") ?? undefined;
+    }
     const res = await fetch(`/api/shop/orders/${orderId}`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        ...(trackingNumber !== undefined ? { trackingNumber } : {}),
+      }),
     });
     const data = await res.json();
     if (res.ok && data.order) {
@@ -575,6 +595,7 @@ export default function ShopManager({
     { key: "categories", label: "Catégories", icon: FolderTree, count: categories.length },
     { key: "tags", label: "Tags", icon: Tag, count: tags.length },
     { key: "orders", label: "Commandes", icon: ShoppingCart, count: orders.length },
+    { key: "growth", label: "Ventes", icon: TicketPercent },
   ];
 
   return (
@@ -684,6 +705,43 @@ export default function ShopManager({
               onPaid={() => void loadShopContext(selectedShop.id)}
             />
           )}
+        </div>
+      )}
+
+      {tab === "growth" && selectedShop && (
+        <div className="space-y-8">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Catalogue Facebook / Instagram</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <p className="text-muted-foreground">
+                Importez ce fichier CSV dans Meta Commerce Manager pour vendre aussi sur Instagram et Facebook.
+              </p>
+              <code className="block text-xs break-all bg-muted p-2 rounded-lg">
+                {typeof window !== "undefined"
+                  ? `${window.location.origin}/api/public/shop/${selectedShop.slug}/catalog`
+                  : `/api/public/shop/${selectedShop.slug}/catalog`}
+              </code>
+              <Button size="sm" variant="outline" asChild>
+                <a
+                  href={`/api/public/shop/${selectedShop.slug}/catalog`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Télécharger le catalogue
+                </a>
+              </Button>
+            </CardContent>
+          </Card>
+          <div>
+            <h3 className="font-semibold mb-3">Codes promo</h3>
+            <ShopCouponsPanel shopId={selectedShop.id} />
+          </div>
+          <div>
+            <h3 className="font-semibold mb-3">Paniers abandonnés</h3>
+            <ShopAbandonedCartsPanel shopId={selectedShop.id} currency={selectedShop.currency} />
+          </div>
         </div>
       )}
 
@@ -961,6 +1019,22 @@ export default function ShopManager({
               <label className="text-sm font-medium">Slug *</label>
               <Input value={shopForm.slug} onChange={(e) => setShopForm({ ...shopForm, slug: e.target.value })} required placeholder="ma-boutique" />
               <p className="text-[11px] text-muted-foreground">{shopHostLabel(shopForm.slug || "slug")}</p>
+              {shopForm.slug.trim().length >= 3 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-1"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(shopHref(shopForm.slug));
+                    setCopiedShopUrl(true);
+                    setTimeout(() => setCopiedShopUrl(false), 2000);
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5 mr-1.5" />
+                  {copiedShopUrl ? "URL copiée" : "Copier l'URL publique"}
+                </Button>
+              )}
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="text-sm font-medium">WhatsApp vendeur (affichage boutique)</label>
@@ -980,10 +1054,15 @@ export default function ShopManager({
                 type="password"
                 value={shopForm.whatsappAccessToken}
                 onChange={(e) => setShopForm({ ...shopForm, whatsappAccessToken: e.target.value })}
-                placeholder="Token permanent ou temporaire"
+                placeholder={
+                  shops.find((s) => s.id === shopForm.id)?.whatsappTokenConfigured
+                    ? "Laisser vide pour conserver le token actuel"
+                    : "Token permanent Meta"
+                }
+                autoComplete="new-password"
               />
               <p className="text-[11px] text-muted-foreground">
-                Si renseigné, les messages de cette boutique utilisent ce numéro (webhook : associer le même Phone Number ID).
+                Ne quitte jamais le serveur. Laissez vide pour ne pas modifier un token déjà enregistré.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -1001,9 +1080,12 @@ export default function ShopManager({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Logo</label>
+              <p className="text-[11px] text-muted-foreground">
+                Taille conseillée : <strong>512 × 512 px</strong> (carré), PNG ou JPG, 2 Mo max.
+              </p>
               <Input
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) handleFileUpload([file], setUploadingLogo, ([url]) => setShopForm((p) => ({ ...p, logoUrl: url })));
@@ -1021,9 +1103,12 @@ export default function ShopManager({
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Bannière</label>
+              <p className="text-[11px] text-muted-foreground">
+                Taille conseillée : <strong>1600 × 500 px</strong> (ratio 16:5), JPG ou WebP, 5 Mo max.
+              </p>
               <Input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) handleFileUpload([file], setUploadingBanner, ([url]) => setShopForm((p) => ({ ...p, bannerUrl: url })));
@@ -1139,6 +1224,17 @@ export default function ShopManager({
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Prix promo</label>
               <Input type="number" step="0.01" value={productForm.promoPrice} onChange={(e) => setProductForm({ ...productForm, promoPrice: e.target.value })} placeholder="Optionnel" />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <label className="text-sm font-medium">Fin de la vente flash</label>
+              <Input
+                type="datetime-local"
+                value={productForm.promoEndsAt}
+                onChange={(e) => setProductForm({ ...productForm, promoEndsAt: e.target.value })}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Un compte à rebours s&apos;affiche sur la vitrine tant que la promo est active.
+              </p>
             </div>
           </div>
 

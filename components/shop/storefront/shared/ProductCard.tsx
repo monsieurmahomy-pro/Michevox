@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { excerptWords, formatCurrency } from "@/lib/utils";
 import { displayImageUrl } from "@/lib/cloudinary-transform";
 import type { StorefrontProduct } from "@/lib/storefront/types";
+import FlashCountdown from "@/components/shop/storefront/shared/FlashCountdown";
+import { isFlashSaleActive } from "@/lib/commerce/pricing";
 import type { CatalogView } from "@/components/ui/view-toggle";
 
 type Props = {
@@ -37,7 +39,13 @@ export default function ProductCard({
   const hasPromo =
     product.promoPrice != null &&
     product.price != null &&
-    product.promoPrice < product.price;
+    product.promoPrice < product.price &&
+    isFlashSaleActive(product.promoEndsAt);
+  const lowStock =
+    product.status !== "out_of_stock" &&
+    product.stock != null &&
+    product.stock > 0 &&
+    product.stock <= 5;
   const excerpt = excerptWords(product.description, 20);
   const muted = dark ? "text-zinc-400" : "text-muted-foreground";
 
@@ -142,8 +150,18 @@ export default function ProductCard({
           </span>
         )}
         {hasPromo && (
-          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
-            Promo
+          <span className="absolute top-2 right-2 flex flex-col items-end gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
+              Promo
+            </span>
+            {product.promoEndsAt && isFlashSaleActive(product.promoEndsAt) && (
+              <FlashCountdown endsAt={product.promoEndsAt} />
+            )}
+          </span>
+        )}
+        {lowStock && (
+          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-semibold shadow">
+            Plus que {product.stock}
           </span>
         )}
       </div>

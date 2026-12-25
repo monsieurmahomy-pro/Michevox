@@ -20,6 +20,7 @@ const updateProductSchema = z.object({
   galleryImages: z.array(z.string()).optional(),
   categoryId: z.string().nullable().optional(),
   tagIds: z.array(z.string()).optional(),
+  promoEndsAt: z.string().nullable().optional(),
 });
 
 async function getOwnedProduct(userId: string, productId: string) {
@@ -91,6 +92,11 @@ export async function PATCH(
     if (parsed.data.stock !== undefined) data.stock = parsed.data.stock;
     if (parsed.data.sku !== undefined) data.sku = parsed.data.sku;
     if (parsed.data.categoryId !== undefined) data.categoryId = parsed.data.categoryId;
+    if (parsed.data.promoEndsAt !== undefined) {
+      data.promoEndsAt = parsed.data.promoEndsAt
+        ? new Date(parsed.data.promoEndsAt)
+        : null;
+    }
 
     Object.keys(data).forEach((key) => {
       if (data[key] === undefined) delete data[key];

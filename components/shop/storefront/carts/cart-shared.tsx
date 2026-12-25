@@ -118,8 +118,44 @@ export function CartCheckoutForm({
     <div className="space-y-3">
       <div className="flex justify-between text-lg font-bold">
         <span>Total</span>
-        <span style={{ color: accent }}>{formatCurrency(sf.total, sf.currency)}</span>
+        <span style={{ color: accent }}>{formatCurrency(sf.payableTotal, sf.currency)}</span>
       </div>
+      {sf.appliedCoupon && (
+        <p className="text-xs text-emerald-600">
+          Code {sf.appliedCoupon.code} : −{formatCurrency(sf.appliedCoupon.discountAmount, sf.currency)}
+        </p>
+      )}
+
+      {sf.customer && (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Input
+              value={sf.couponInput}
+              onChange={(e) => sf.setCouponInput(e.target.value.toUpperCase())}
+              placeholder="Code promo (ex. BIENVENUE10)"
+              className={inputClass}
+            />
+            <Button type="button" variant="outline" onClick={() => void sf.applyCoupon()}>
+              OK
+            </Button>
+          </div>
+          {sf.couponError && <p className="text-xs text-destructive">{sf.couponError}</p>}
+          {sf.loyaltyPoints > 0 && (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={sf.redeemPoints > 0}
+                onChange={(e) =>
+                  sf.setRedeemPoints(
+                    e.target.checked ? Math.min(sf.loyaltyPoints, Math.floor(sf.total / 20)) : 0
+                  )
+                }
+              />
+              Utiliser {sf.loyaltyPoints} point(s) fidélité
+            </label>
+          )}
+        </div>
+      )}
 
       {sf.customer ? (
         <div className={`rounded-xl border p-3 text-sm ${variant === "dark" ? "border-zinc-700" : ""}`}>

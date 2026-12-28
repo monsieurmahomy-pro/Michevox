@@ -16,6 +16,14 @@ export type StorefrontProduct = {
   categoryName?: string | null;
   images?: { id: string; imageUrl: string }[];
   tags?: { id: string; name: string; color: string }[];
+  variants?: {
+    id: string;
+    size: string;
+    color: string;
+    sku: string | null;
+    stock: number | null;
+    imageUrl: string | null;
+  }[];
 };
 
 export type StorefrontCategory = {
@@ -47,7 +55,10 @@ export type StorefrontShop = {
 
 export type CartItem = {
   productId: string;
+  variantId?: string | null;
   title: string;
+  size?: string | null;
+  color?: string | null;
   quantity: number;
   unitPrice: number | null;
 };

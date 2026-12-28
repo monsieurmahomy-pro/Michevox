@@ -19,6 +19,10 @@ const shopInclude = {
       images: { orderBy: { position: "asc" as const } },
       tags: { include: { tag: true } },
       category: { select: { id: true, name: true } },
+      variants: {
+        where: { isActive: true },
+        orderBy: [{ size: "asc" as const }, { color: "asc" as const }],
+      },
     },
     orderBy: [{ isFeatured: "desc" as const }, { createdAt: "desc" as const }],
   },

@@ -42,6 +42,7 @@ export async function loadDashboardShopData(
         images: { orderBy: { position: "asc" } },
         tags: { include: { tag: true } },
         category: { select: { id: true, name: true, parentId: true } },
+        variants: { orderBy: [{ size: "asc" }, { color: "asc" }] },
       },
       orderBy: { createdAt: "desc" },
     }),

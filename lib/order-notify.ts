@@ -24,6 +24,7 @@ type NewOrderNotifyInput = {
   totalAmount: number;
   currency: string;
   itemSummary: string;
+  paid?: boolean;
 };
 
 export async function notifyNewShopOrder(input: NewOrderNotifyInput) {
@@ -32,14 +33,21 @@ export async function notifyNewShopOrder(input: NewOrderNotifyInput) {
     const shortId = input.orderId.slice(0, 8).toUpperCase();
     const dashboardUrl = platformUrl("/dashboard/shop");
     const shopUrl = shopPublicUrl(input.shopSlug);
+    const paid = Boolean(input.paid);
+    const title = paid
+      ? `Commande payée #${shortId} — à livrer`
+      : `Nouvelle commande #${shortId}`;
+    const waIntro = paid
+      ? `Michevox — commande PAYÉE #${shortId} chez ${input.shopName}. Livrez dès maintenant.`
+      : `Michevox — nouvelle commande #${shortId} chez ${input.shopName}.`;
 
     try {
       await notifyShopOwner(input.shopId, {
         type: "order",
-        title: `Nouvelle commande #${shortId}`,
+        title,
         body: `${input.customerName} · ${totalLabel}`,
         href: "/dashboard/shop",
-        metadata: { orderId: input.orderId },
+        metadata: { orderId: input.orderId, paid },
       });
     } catch (error) {
       console.error("[order-notify] notification interne", error);
@@ -81,13 +89,14 @@ export async function notifyNewShopOrder(input: NewOrderNotifyInput) {
     }
 
     try {
+      if (!paid) return;
       const cfg = await getWhatsAppConfigStatus(input.shopId);
       const sellerPhone = input.whatsappPhone?.replace(/[^\d]/g, "") ?? "";
       if (cfg.ready && sellerPhone.length >= 8) {
         await sendWhatsAppTextMessage({
           to: sellerPhone,
           shopId: input.shopId,
-          body: `Michevox — nouvelle commande #${shortId} chez ${input.shopName}.\nClient : ${input.customerName} (${input.customerPhone})\nMontant : ${totalLabel}\n${input.itemSummary}`,
+          body: `${waIntro}\nClient : ${input.customerName} (${input.customerPhone})\nMontant : ${totalLabel}\n${input.itemSummary}\n${dashboardUrl}`,
         });
       }
     } catch (error) {
@@ -96,4 +105,47 @@ export async function notifyNewShopOrder(input: NewOrderNotifyInput) {
   } catch (error) {
     console.error("[order-notify]", error);
   }
+}
+
+export async function notifyPaidShopOrder(orderId: string) {
+  const order = await prisma.shopOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      shop: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          userId: true,
+          whatsappPhone: true,
+          currency: true,
+        },
+      },
+      items: true,
+    },
+  });
+  if (!order?.shop) return;
+
+  const itemSummary = order.items
+    .map((item) => {
+      const opt = [item.sizeSnapshot, item.colorSnapshot].filter(Boolean).join(" / ");
+      return `${item.quantity}× ${item.titleSnapshot}${opt ? ` (${opt})` : ""}`;
+    })
+    .join("\n");
+
+  await notifyNewShopOrder({
+    shopId: order.shop.id,
+    shopName: order.shop.name,
+    shopSlug: order.shop.slug,
+    ownerUserId: order.shop.userId,
+    whatsappPhone: order.shop.whatsappPhone,
+    orderId: order.id,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    customerEmail: order.customerEmail,
+    totalAmount: order.totalAmount,
+    currency: order.currency || order.shop.currency,
+    itemSummary,
+    paid: true,
+  });
 }

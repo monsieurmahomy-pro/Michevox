@@ -35,7 +35,7 @@ export function CartLineItems({
     <>
       {sf.cart.map((item) => (
         <div
-          key={item.productId}
+          key={`${item.productId}::${item.variantId ?? ""}`}
           className={`flex gap-3 p-3 rounded-xl ${
             variant === "dark" ? "bg-zinc-900" : "bg-muted/50"
           } ${rowClass}`}
@@ -55,7 +55,7 @@ export function CartLineItems({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => sf.updateQuantity(item.productId, -1)}
+              onClick={() => sf.updateQuantity(`${item.productId}::${item.variantId ?? ""}`, -1)}
               className={`h-8 w-8 rounded-lg border flex items-center justify-center ${
                 variant === "dark" ? "border-zinc-700 bg-zinc-900" : "bg-background"
               }`}
@@ -65,7 +65,7 @@ export function CartLineItems({
             <span className="w-6 text-center text-sm font-medium">{item.quantity}</span>
             <button
               type="button"
-              onClick={() => sf.updateQuantity(item.productId, 1)}
+              onClick={() => sf.updateQuantity(`${item.productId}::${item.variantId ?? ""}`, 1)}
               className={`h-8 w-8 rounded-lg border flex items-center justify-center ${
                 variant === "dark" ? "border-zinc-700 bg-zinc-900" : "bg-background"
               }`}

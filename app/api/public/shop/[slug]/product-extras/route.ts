@@ -39,6 +39,7 @@ export async function GET(
             images: { orderBy: { position: "asc" } },
             tags: { include: { tag: true } },
             category: { select: { id: true, name: true } },
+            variants: { where: { isActive: true } },
           },
         });
 

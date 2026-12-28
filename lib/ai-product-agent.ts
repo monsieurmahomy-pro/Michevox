@@ -16,6 +16,8 @@ export type AiProductDraft = {
   categoryId: string | null;
   featuredImageUrl: string;
   galleryImages: string[];
+  sizes: string[];
+  colors: string[];
 };
 
 function parseJsonObject(text: string): Record<string, unknown> | null {
@@ -39,22 +41,51 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
+function parseList(hint: string, labels: string[]) {
+  for (const label of labels) {
+    const match = hint.match(new RegExp(`${label}[^\\n(]*\\(([^)]+)\\)`, "i"));
+    if (match?.[1]) {
+      return match[1]
+        .split(/[,;/]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
 function heuristicDraft(hint: string): Omit<AiProductDraft, "featuredImageUrl" | "galleryImages"> & {
   imagePrompts: string[];
 } {
-  const name = hint.trim() || "Produit premium";
+  const name = hint.trim().slice(0, 80) || "Produit premium";
+  const amounts = Array.from(hint.matchAll(/(\d[\d\s]{2,})\s*(?:GNF|F)?/gi)).map((m) =>
+    Number(m[1].replace(/\s/g, ""))
+  );
+  const price = amounts[0] && Number.isFinite(amounts[0]) ? amounts[0] : null;
+  const promoPrice = amounts[1] && Number.isFinite(amounts[1]) ? amounts[1] : null;
   return {
-    title: name.slice(0, 80),
+    title: name,
     description: `${name} proposé sur Michevox. Qualité soignée, photo professionnelle et description claire pour rassurer vos clients. Idéal pour la vente en ligne avec paiement sécurisé et suivi de commande.`,
-    price: null,
-    promoPrice: null,
+    price,
+    promoPrice: promoPrice && price && promoPrice < price ? promoPrice : null,
     sku: `KP-${Date.now().toString(36).toUpperCase().slice(-8)}`,
     status: "sale",
     allowNegotiation: false,
     categoryName: null,
     categoryId: null,
+    sizes: parseList(hint, ["tailles?", "sizes?"]),
+    colors: parseList(hint, ["couleurs?", "colors?"]),
     imagePrompts: [],
   };
+}
+
+function asStringList(value: unknown, max = 20) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .slice(0, max);
 }
 
 async function analyzeProductImages(imageUrls: string[], hint: string) {
@@ -80,7 +111,8 @@ async function analyzeProductImages(imageUrls: string[], hint: string) {
           {
             type: "text",
             text: `Analyse ces photos de produit et remplis une fiche vente attractive.
-${hint ? `Indication commerçant : ${hint}` : "Aucune indication texte : déduis tout depuis les images."}
+${hint ? `Indication commerçant (PRIORITAIRE pour prix, promo, tailles, couleurs) : ${hint}` : "Aucune indication texte : déduis tout depuis les images."}
+Si le commerçant donne un prix, un prix promo, des tailles (M, L, XL, 42…) ou des couleurs, recopie-les exactement.
 Réponds avec :
 {
   "title": "nom commercial court",
@@ -91,6 +123,8 @@ Réponds avec :
   "status": "sale",
   "allowNegotiation": false,
   "categoryName": "catégorie simple",
+  "sizes": ["M","L","XL"],
+  "colors": ["rouge","bleu"],
   "imagePrompts": ["packshot studio fond blanc", "mise en situation lifestyle", "détail matière/close-up"]
 }`,
           },
@@ -131,6 +165,8 @@ Réponds avec :
         ? parsed.categoryName.trim().slice(0, 40)
         : null,
     categoryId: null,
+    sizes: asStringList(parsed.sizes),
+    colors: asStringList(parsed.colors, 12),
     imagePrompts: prompts,
   };
 }
@@ -214,5 +250,7 @@ export async function generateProductDraftFromImages(input: {
     categoryId,
     featuredImageUrl,
     galleryImages,
+    sizes: analysis.sizes,
+    colors: analysis.colors,
   };
 }

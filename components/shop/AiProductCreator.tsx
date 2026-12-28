@@ -22,6 +22,12 @@ export type AiProductFormPayload = {
   categoryId: string;
   stock: string;
   tagIds: string[];
+  promoEndsAt?: string;
+  sizesText?: string;
+  colorsText?: string;
+  variants?: { size: string; color: string; stock: string; sku: string }[];
+  sizes?: string[];
+  colors?: string[];
 };
 
 export default function AiProductCreator({
@@ -97,6 +103,8 @@ export default function AiProductCreator({
         featuredImageUrl: string;
         galleryImages: string[];
         categoryId: string | null;
+        sizes?: string[];
+        colors?: string[];
       };
       onDraft({
         title: draft.title,
@@ -113,6 +121,8 @@ export default function AiProductCreator({
         categoryId: draft.categoryId ?? "",
         stock: "",
         tagIds: [],
+        sizes: draft.sizes ?? [],
+        colors: draft.colors ?? [],
       });
       setHint("");
       setUrls([]);
@@ -129,7 +139,7 @@ export default function AiProductCreator({
       open={open}
       onClose={onClose}
       title="Créer un produit avec l’IA"
-      description="Déposez seulement les photos. L’agent améliore l’image principale, génère 3 visuels et remplit la fiche."
+      description="Photos + un message : prix, promo, tailles, couleurs. L’agent remplit la fiche, enrichit la photo principale et génère d’autres visuels. Vous validez avant publication."
     >
       <div className="space-y-4">
         <div className="space-y-1.5">
@@ -162,13 +172,15 @@ export default function AiProductCreator({
           )}
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Indication (optionnelle)</label>
+          <label className="text-sm font-medium">Ce que l’agent doit faire</label>
           <Textarea
             value={hint}
             onChange={(e) => setHint(e.target.value)}
-            placeholder="Ex. Sneakers homme, taille 42, cuir noir…"
-            rows={2}
+            placeholder="Ce produit coûte 150000 GNF, promo 110000 GNF, tailles L, XL, M, couleurs rouge, bleu, vert. Enrichis la photo et génère d’autres visuels qui attirent le client."
+            rows={5}
+            maxLength={2000}
           />
+          <p className="text-[11px] text-muted-foreground">{hint.length}/2000</p>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">

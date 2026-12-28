@@ -19,6 +19,10 @@ export async function GET(
           images: { orderBy: { position: "asc" } },
           tags: { include: { tag: true } },
           category: { select: { id: true, name: true } },
+          variants: {
+            where: { isActive: true },
+            orderBy: [{ size: "asc" }, { color: "asc" }],
+          },
         },
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
       },

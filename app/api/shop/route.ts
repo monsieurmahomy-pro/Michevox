@@ -31,6 +31,8 @@ const shopSchema = z.object({
   isPublished: z.boolean().optional(),
   currency: z.string().optional(),
   themeColor: z.string().optional(),
+  businessCategory: z.string().max(32).nullable().optional(),
+  aiAutopilot: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -112,6 +114,8 @@ export async function POST(request: Request) {
       isPublished: boolean;
       currency: string;
       themeColor: string;
+      businessCategory?: string | null;
+      aiAutopilot?: boolean;
     } = {
       name: parsed.data.name.trim(),
       slug,
@@ -124,6 +128,12 @@ export async function POST(request: Request) {
       currency: parsed.data.currency ?? "XOF",
       themeColor: parsed.data.themeColor ?? "#25D366",
     };
+    if (parsed.data.businessCategory !== undefined) {
+      data.businessCategory = parsed.data.businessCategory?.trim() || null;
+    }
+    if (parsed.data.aiAutopilot !== undefined) {
+      data.aiAutopilot = parsed.data.aiAutopilot;
+    }
     if (token) {
       data.whatsappAccessToken = token;
     }

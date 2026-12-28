@@ -8,7 +8,7 @@ import { generateProductDraftFromImages } from "@/lib/ai-product-agent";
 const schema = z.object({
   shopId: z.string().min(1),
   imageUrls: z.array(z.string().url()).min(1).max(8),
-  hint: z.string().max(240).optional(),
+  hint: z.string().max(2000).optional(),
 });
 
 export async function POST(request: Request) {

@@ -36,6 +36,7 @@ const createOrderSchema = z.object({
     .array(
       z.object({
         productId: z.string().min(1),
+        variantId: z.string().min(1).optional().nullable(),
         quantity: z.number().int().min(1).max(50),
       })
     )
@@ -80,6 +81,11 @@ export async function POST(
             promoPrice: true,
             promoEndsAt: true,
             stock: true,
+            hasVariants: true,
+            variants: {
+              where: { isActive: true },
+              select: { id: true, size: true, color: true, sku: true, stock: true },
+            },
           },
         },
       },
@@ -136,7 +142,15 @@ export async function POST(
       if (!product) {
         throw new Error("Produit introuvable dans cette boutique");
       }
-      if (product.stock !== null && product.stock < item.quantity) {
+      const variant =
+        product.hasVariants || product.variants.length > 0
+          ? product.variants.find((v) => v.id === item.variantId)
+          : null;
+      if ((product.hasVariants || product.variants.length > 0) && !variant) {
+        throw new Error(`Choisissez une taille / couleur pour "${product.title}"`);
+      }
+      const stock = variant ? variant.stock : product.stock;
+      if (stock !== null && stock !== undefined && stock < item.quantity) {
         throw new Error(`Stock insuffisant pour "${product.title}"`);
       }
 
@@ -144,9 +158,14 @@ export async function POST(
       const lineTotal = unitPrice === null ? null : unitPrice * item.quantity;
       if (lineTotal) totalAmount += lineTotal;
 
+      const option = [variant?.size, variant?.color].filter(Boolean).join(" · ");
       return {
         productId: product.id,
-        titleSnapshot: product.title,
+        variantId: variant?.id ?? null,
+        titleSnapshot: option ? `${product.title} (${option})` : product.title,
+        sizeSnapshot: variant?.size || null,
+        colorSnapshot: variant?.color || null,
+        skuSnapshot: variant?.sku || null,
         unitPrice,
         quantity: item.quantity,
         lineTotal,
@@ -229,11 +248,19 @@ export async function POST(
 
     for (const item of parsed.data.items) {
       const product = productMap.get(item.productId);
-      if (product?.stock !== null && product?.stock !== undefined) {
+      const variant = product?.variants.find((v) => v.id === item.variantId);
+      if (variant?.stock !== null && variant?.stock !== undefined) {
+        await prisma.shopProductVariant.update({
+          where: { id: variant.id },
+          data: { stock: { decrement: item.quantity } },
+        });
+      } else if (product?.stock !== null && product?.stock !== undefined) {
         await prisma.shopProduct.update({
           where: { id: item.productId },
           data: { stock: { decrement: item.quantity } },
         });
+      }
+      if (product) {
         void notifyLowStockIfNeeded({
           shopId: shop.id,
           productId: item.productId,
@@ -292,6 +319,7 @@ export async function POST(
       totalAmount: payableTotal,
       currency: shop.currency,
       itemSummary,
+      paid: payableTotal === 0,
     }).catch((error) => console.error("[orders] notify", error));
 
     return NextResponse.json(

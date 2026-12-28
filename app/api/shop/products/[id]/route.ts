@@ -4,6 +4,20 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { getAccountOwnerId } from "@/lib/account";
 import { assertFeaturedProductAllowed } from "@/lib/shop/certification";
+import { replaceProductVariants } from "@/lib/product-variants";
+
+const variantSchema = z.object({
+  size: z.string().max(24).optional(),
+  color: z.string().max(24).optional(),
+  sku: z.string().max(40).nullable().optional(),
+  stock: z.number().int().min(0).nullable().optional(),
+});
+
+const productInclude = {
+  images: { orderBy: { position: "asc" as const } },
+  tags: { include: { tag: true } },
+  variants: { orderBy: [{ size: "asc" as const }, { color: "asc" as const }] },
+};
 
 const updateProductSchema = z.object({
   title: z.string().min(2).optional(),
@@ -21,6 +35,7 @@ const updateProductSchema = z.object({
   categoryId: z.string().nullable().optional(),
   tagIds: z.array(z.string()).optional(),
   promoEndsAt: z.string().nullable().optional(),
+  variants: z.array(variantSchema).max(80).optional(),
 });
 
 async function getOwnedProduct(userId: string, productId: string) {
@@ -97,6 +112,15 @@ export async function PATCH(
         ? new Date(parsed.data.promoEndsAt)
         : null;
     }
+    const nextPromo =
+      parsed.data.promoPrice !== undefined ? parsed.data.promoPrice : existing.promoPrice;
+    const promoLive =
+      nextPromo != null && price != null && nextPromo < price;
+    if (!promoLive) {
+      data.promoAnnouncedAt = null;
+    } else if (existing.promoPrice !== nextPromo) {
+      data.promoAnnouncedAt = null;
+    }
 
     Object.keys(data).forEach((key) => {
       if (data[key] === undefined) delete data[key];
@@ -107,6 +131,10 @@ export async function PATCH(
       data,
       include: { images: { orderBy: { position: "asc" } } },
     });
+
+    if (parsed.data.variants) {
+      await replaceProductVariants(params.id, parsed.data.variants);
+    }
 
     if (parsed.data.galleryImages) {
       await prisma.shopProductImage.deleteMany({ where: { productId: params.id } });
@@ -133,10 +161,7 @@ export async function PATCH(
 
     const refreshed = await prisma.shopProduct.findUnique({
       where: { id: params.id },
-      include: {
-        images: { orderBy: { position: "asc" } },
-        tags: { include: { tag: true } },
-      },
+      include: productInclude,
     });
 
     return NextResponse.json({ product: refreshed ?? product });

@@ -221,33 +221,56 @@ export function useStorefront(shop: StorefrontShop) {
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 
-  function addToCart(product: StorefrontProduct) {
+  function addToCart(
+    product: StorefrontProduct,
+    options?: { variantId?: string; size?: string; color?: string }
+  ) {
+    const variants = product.variants ?? [];
+    const variant =
+      variants.find((v) => v.id === options?.variantId) ??
+      variants.find(
+        (v) =>
+          (options?.size ? v.size === options.size : !v.size) &&
+          (options?.color ? v.color === options.color : !v.color)
+      );
+    const optionLabel = [variant?.size, variant?.color].filter(Boolean).join(" · ");
     const unitPrice = effectiveUnitPrice(product);
     setCart((prev) => {
-      const existing = prev.find((item) => item.productId === product.id);
+      const existing = prev.find(
+        (item) => item.productId === product.id && (item.variantId ?? "") === (variant?.id ?? "")
+      );
       if (existing) {
         return prev.map((item) =>
-          item.productId === product.id
+          item.productId === product.id && (item.variantId ?? "") === (variant?.id ?? "")
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
       }
       return [
         ...prev,
-        { productId: product.id, title: product.title, quantity: 1, unitPrice },
+        {
+          productId: product.id,
+          variantId: variant?.id ?? null,
+          title: optionLabel ? `${product.title} (${optionLabel})` : product.title,
+          size: variant?.size ?? null,
+          color: variant?.color ?? null,
+          quantity: 1,
+          unitPrice,
+        },
       ];
     });
     setShowCart(true);
   }
 
-  function updateQuantity(productId: string, delta: number) {
+  function updateQuantity(lineKey: string, delta: number) {
     setCart((prev) =>
       prev
-        .map((item) =>
-          item.productId === productId
+        .map((item) => {
+          const key = `${item.productId}::${item.variantId ?? ""}`;
+          return key === lineKey
             ? { ...item, quantity: Math.max(0, item.quantity + delta) }
-            : item
-        )
+            : item;
+        })
         .filter((item) => item.quantity > 0)
     );
   }
@@ -335,6 +358,7 @@ export function useStorefront(shop: StorefrontShop) {
           redeemPoints,
           items: cart.map((item) => ({
             productId: item.productId,
+            variantId: item.variantId ?? undefined,
             quantity: item.quantity,
           })),
         }),

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { processAutoEscrowReleases } from "@/lib/wallet/escrow-service";
 import { processAbandonedCartReminders } from "@/lib/commerce/abandoned-cart";
+import { processAutopilotProspecting, processPromoRelances } from "@/lib/sales-agent";
 
 function isAuthorized(request: Request) {
   if (request.headers.get("x-vercel-cron") === "1") return true;
@@ -14,11 +15,13 @@ function isAuthorized(request: Request) {
 }
 
 async function runCron() {
-  const [escrow, abandoned] = await Promise.all([
+  const [escrow, abandoned, promo, prospect] = await Promise.all([
     processAutoEscrowReleases(),
     processAbandonedCartReminders(),
+    processPromoRelances(),
+    processAutopilotProspecting(),
   ]);
-  return { escrow, abandoned };
+  return { escrow, abandoned, promo, prospect };
 }
 
 export async function GET(request: Request) {

@@ -46,6 +46,13 @@ import CertifiedBadge from "@/components/shop/CertifiedBadge";
 import { shopHostLabel, shopHref } from "@/lib/shop-url";
 import ShopCouponsPanel from "@/components/shop/ShopCouponsPanel";
 import ShopAbandonedCartsPanel from "@/components/shop/ShopAbandonedCartsPanel";
+import ProductVariantEditor, { type VariantDraft } from "@/components/shop/ProductVariantEditor";
+import {
+  SHOP_BUSINESS_CATEGORIES,
+  SHOP_BUSINESS_CATEGORY_LABELS,
+  sizePresetsForCategory,
+} from "@/lib/shop-verticals";
+import { cartesianVariants } from "@/lib/product-variants";
 
 type Shop = {
   id: string;
@@ -63,6 +70,8 @@ type Shop = {
   certificationExpiresAt?: string | Date | null;
   currency: string;
   themeColor: string;
+  businessCategory?: string | null;
+  aiAutopilot?: boolean;
 };
 
 type ProductImage = { id: string; imageUrl: string; position: number };
@@ -82,11 +91,15 @@ type Product = {
   sku: string | null;
   promoEndsAt?: string | Date | null;
   images: ProductImage[];
+  hasVariants?: boolean;
+  variants?: { id?: string; size: string; color: string; sku: string | null; stock: number | null }[];
 };
 
 type OrderItem = {
   id: string;
   titleSnapshot: string;
+  sizeSnapshot?: string | null;
+  colorSnapshot?: string | null;
   quantity: number;
   unitPrice: number | null;
   lineTotal: number | null;
@@ -137,6 +150,8 @@ const defaultShopForm = {
   isPublished: false,
   currency: "XOF",
   themeColor: "#25D366",
+  businessCategory: "" as string,
+  aiAutopilot: false,
 };
 
 const defaultProductForm = {
@@ -155,6 +170,9 @@ const defaultProductForm = {
   galleryImages: [] as string[],
   tagIds: [] as string[],
   promoEndsAt: "",
+  sizesText: "",
+  colorsText: "",
+  variants: [] as VariantDraft[],
 };
 
 const defaultCategoryForm = { name: "", parentId: "" };
@@ -357,6 +375,8 @@ export default function ShopManager({
       isPublished: shop.isPublished,
       currency: shop.currency,
       themeColor: shop.themeColor,
+      businessCategory: shop.businessCategory ?? "",
+      aiAutopilot: Boolean(shop.aiAutopilot),
     });
     setIsShopModalOpen(true);
     setError("");
@@ -439,6 +459,14 @@ export default function ShopManager({
       promoEndsAt: product.promoEndsAt
         ? new Date(product.promoEndsAt).toISOString().slice(0, 16)
         : "",
+      sizesText: Array.from(new Set((product.variants ?? []).map((v) => v.size).filter(Boolean))).join(", "),
+      colorsText: Array.from(new Set((product.variants ?? []).map((v) => v.color).filter(Boolean))).join(", "),
+      variants: (product.variants ?? []).map((v) => ({
+        size: v.size,
+        color: v.color,
+        stock: v.stock != null ? String(v.stock) : "",
+        sku: v.sku ?? "",
+      })),
     });
     setIsProductModalOpen(true);
     setError("");
@@ -467,6 +495,12 @@ export default function ShopManager({
       promoEndsAt: productForm.promoEndsAt
         ? new Date(productForm.promoEndsAt).toISOString()
         : null,
+      variants: productForm.variants.map((v) => ({
+        size: v.size,
+        color: v.color,
+        sku: v.sku || null,
+        stock: v.stock ? Number(v.stock) : null,
+      })),
     };
 
     const isEdit = Boolean(editingProductId);
@@ -742,6 +776,22 @@ export default function ShopManager({
             <h3 className="font-semibold mb-3">Paniers abandonnés</h3>
             <ShopAbandonedCartsPanel shopId={selectedShop.id} currency={selectedShop.currency} />
           </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Agent commercial Michevox</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground space-y-2">
+              <p>
+                Activez « Boutique autonome » dans les paramètres de la boutique. L&apos;agent relance vos
+                clients CRM selon votre catégorie (mode, chaussures, etc.) et envoie un WhatsApp quand un
+                produit passe en promo.
+              </p>
+              <p>
+                Les nouveaux acheteurs arrivent aussi via le Marketplace Michevox. L&apos;agent ne va pas
+                chercher des numéros inconnus : il travaille vos prospects et clients déjà dans la boutique.
+              </p>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -1125,11 +1175,43 @@ export default function ShopManager({
               )}
             </div>
           </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">Description</label>
-            <Textarea value={shopForm.description} onChange={(e) => setShopForm({ ...shopForm, description: e.target.value })} placeholder="Décrivez votre boutique..." rows={3} />
-          </div>
-          <label className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 cursor-pointer">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Description</label>
+              <Textarea value={shopForm.description} onChange={(e) => setShopForm({ ...shopForm, description: e.target.value })} placeholder="Décrivez votre boutique..." rows={3} />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">Catégorie de boutique</label>
+              <select
+                value={shopForm.businessCategory}
+                onChange={(e) => setShopForm({ ...shopForm, businessCategory: e.target.value })}
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              >
+                <option value="">— Choisir —</option>
+                {SHOP_BUSINESS_CATEGORIES.map((key) => (
+                  <option key={key} value={key}>
+                    {SHOP_BUSINESS_CATEGORY_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                L&apos;agent IA adapte la prospection (mode, chaussures, alimentation…).
+              </p>
+            </div>
+            <label className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={shopForm.aiAutopilot}
+                onChange={(e) => setShopForm({ ...shopForm, aiAutopilot: e.target.checked })}
+                className="rounded"
+              />
+              <div>
+                <p className="text-sm font-medium">Boutique autonome (agent commercial)</p>
+                <p className="text-xs text-muted-foreground">
+                  Relance vos clients CRM et envoie les promos sur WhatsApp sans que vous soyez derrière l&apos;écran.
+                </p>
+              </div>
+            </label>
+            <label className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 cursor-pointer">
             <input type="checkbox" checked={shopForm.isPublished} onChange={(e) => setShopForm({ ...shopForm, isPublished: e.target.checked })} className="rounded" />
             <div>
               <p className="text-sm font-medium">Publier la boutique</p>
@@ -1214,8 +1296,8 @@ export default function ShopManager({
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Stock</label>
-              <Input type="number" value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} placeholder="Illimité si vide" />
+              <label className="text-sm font-medium">Stock global</label>
+              <Input type="number" value={productForm.stock} onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} placeholder="Illimité si vide — ignoré si tailles" />
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">Prix</label>
@@ -1237,6 +1319,16 @@ export default function ShopManager({
               </p>
             </div>
           </div>
+
+          <ProductVariantEditor
+            sizesText={productForm.sizesText}
+            colorsText={productForm.colorsText}
+            variants={productForm.variants}
+            presets={sizePresetsForCategory(selectedShop?.businessCategory)}
+            onSizesText={(sizesText) => setProductForm((p) => ({ ...p, sizesText }))}
+            onColorsText={(colorsText) => setProductForm((p) => ({ ...p, colorsText }))}
+            onVariants={(variants) => setProductForm((p) => ({ ...p, variants }))}
+          />
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium">Image mise en avant</label>
@@ -1327,7 +1419,22 @@ export default function ShopManager({
         onClose={() => setIsAiModalOpen(false)}
         onDraft={(payload) => {
           setEditingProductId(null);
-          setProductForm({ ...defaultProductForm, ...payload });
+          const sizes = payload.sizes ?? [];
+          const colors = payload.colors ?? [];
+          const matrix = cartesianVariants(sizes, colors);
+          const { sizes: _s, colors: _c, ...rest } = payload;
+          setProductForm({
+            ...defaultProductForm,
+            ...rest,
+            sizesText: sizes.join(", "),
+            colorsText: colors.join(", "),
+            variants: matrix.map((row) => ({
+              size: row.size,
+              color: row.color,
+              stock: "",
+              sku: "",
+            })),
+          });
           setIsProductModalOpen(true);
           setError("");
         }}

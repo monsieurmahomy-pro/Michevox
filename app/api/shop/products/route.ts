@@ -5,6 +5,14 @@ import { getCurrentUserFromCookie } from "@/lib/current-user";
 import { isPermissionDenied, requirePermission } from "@/lib/account";
 import { requireOwnedShop } from "@/lib/shop-access";
 import { assertFeaturedProductAllowed } from "@/lib/shop/certification";
+import { replaceProductVariants } from "@/lib/product-variants";
+
+const variantSchema = z.object({
+  size: z.string().max(24).optional(),
+  color: z.string().max(24).optional(),
+  sku: z.string().max(40).nullable().optional(),
+  stock: z.number().int().min(0).nullable().optional(),
+});
 
 const productSchema = z.object({
   shopId: z.string().optional(),
@@ -23,7 +31,14 @@ const productSchema = z.object({
   sku: z.string().nullable().optional(),
   galleryImages: z.array(z.string()).optional(),
   promoEndsAt: z.string().nullable().optional(),
+  variants: z.array(variantSchema).max(80).optional(),
 });
+
+const productInclude = {
+  images: { orderBy: { position: "asc" as const } },
+  tags: { include: { tag: true } },
+  variants: { orderBy: [{ size: "asc" as const }, { color: "asc" as const }] },
+};
 
 export async function GET(request: Request) {
   const currentUser = await getCurrentUserFromCookie();
@@ -60,10 +75,7 @@ export async function GET(request: Request) {
       where: { shopId },
       skip,
       take: limit,
-      include: {
-        images: { orderBy: { position: "asc" } },
-        tags: { include: { tag: true } },
-      },
+      include: productInclude,
       orderBy: { createdAt: "desc" },
     }),
     prisma.shopProduct.count({ where: { shopId } }),
@@ -157,6 +169,10 @@ export async function POST(request: Request) {
       include: { images: { orderBy: { position: "asc" } } },
     });
 
+    if (parsed.data.variants) {
+      await replaceProductVariants(product.id, parsed.data.variants);
+    }
+
     if (parsed.data.tagIds?.length) {
       await prisma.shopProductTag.createMany({
         data: parsed.data.tagIds.map((tagId) => ({
@@ -168,10 +184,7 @@ export async function POST(request: Request) {
 
     const full = await prisma.shopProduct.findUnique({
       where: { id: product.id },
-      include: {
-        images: { orderBy: { position: "asc" } },
-        tags: { include: { tag: true } },
-      },
+      include: productInclude,
     });
 
     return NextResponse.json({ product: full ?? product }, { status: 201 });

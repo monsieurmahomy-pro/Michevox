@@ -95,6 +95,10 @@ export async function reconcileShopOrderPayment(
         amount: order.totalAmount,
       });
     }
+    if (!result.duplicate) {
+      const { notifyPaidShopOrder } = await import("@/lib/order-notify");
+      void notifyPaidShopOrder(order.id);
+    }
     return {
       ok: true,
       status: "held",
@@ -168,6 +172,10 @@ export async function processLengoPayShopOrderCallback(input: {
           customerUserId: order.customerUserId,
           amount: order.totalAmount,
         });
+      }
+      if (!result.duplicate) {
+        const { notifyPaidShopOrder } = await import("@/lib/order-notify");
+        void notifyPaidShopOrder(order.id);
       }
       return { ok: true, status: "held", duplicate: Boolean(result.duplicate) };
     } catch (err) {

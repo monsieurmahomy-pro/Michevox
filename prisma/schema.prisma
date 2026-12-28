@@ -395,6 +395,10 @@ model Shop {
   certifiedAt             DateTime?
   certificationExpiresAt  DateTime?
 
+  // mode | shoes | beauty | electronics | food | home | services | other
+  businessCategory String?
+  aiAutopilot      Boolean @default(false)
+
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -534,6 +538,8 @@ model ShopProduct {
   sku              String?
   weight           Float?
   promoEndsAt      DateTime?
+  promoAnnouncedAt DateTime?
+  hasVariants      Boolean  @default(false)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -543,6 +549,7 @@ model ShopProduct {
   tags     ShopProductTag[]
   items    ShopOrderItem[]
   reviews  ShopProductReview[]
+  variants ShopProductVariant[]
 
   @@index([shopId, createdAt])
   @@index([categoryId])
@@ -558,6 +565,25 @@ model ShopProductImage {
   product ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, position])
+}
+
+model ShopProductVariant {
+  id        String  @id @default(cuid())
+  productId String
+  size      String  @default("")
+  color     String  @default("")
+  sku       String?
+  stock     Int?
+  imageUrl  String?
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product ShopProduct     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  items   ShopOrderItem[]
+
+  @@unique([productId, size, color])
+  @@index([productId, isActive])
 }
 
 model ShopCoupon {
@@ -872,16 +898,22 @@ model ShopOrderItem {
   id            String  @id @default(cuid())
   orderId       String
   productId     String
+  variantId     String?
   titleSnapshot String
+  sizeSnapshot  String?
+  colorSnapshot String?
+  skuSnapshot   String?
   unitPrice     Float?
   quantity      Int     @default(1)
   lineTotal     Float?
 
-  order   ShopOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product ShopProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  order   ShopOrder          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product ShopProduct        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant ShopProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
 }
 
 // ─── CLIENTS BOUTIQUE & MEMBRES ────────────────────────────────

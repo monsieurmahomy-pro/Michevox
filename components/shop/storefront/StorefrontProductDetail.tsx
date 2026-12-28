@@ -16,6 +16,8 @@ import ProductReviews from "@/components/shop/storefront/shared/ProductReviews";
 import FlashCountdown from "@/components/shop/storefront/shared/FlashCountdown";
 import { isFlashSaleActive } from "@/lib/commerce/pricing";
 import { platformUrl, shopHref } from "@/lib/shop-url";
+import { useState } from "react";
+import VariantPicker from "@/components/shop/storefront/VariantPicker";
 
 export default function StorefrontProductDetail({
   shop,
@@ -27,6 +29,8 @@ export default function StorefrontProductDetail({
   const sf = useStorefront(shop);
   const accent = sf.accent;
   const product = shop.products.find((p) => p.id === productId);
+  const [size, setSize] = useState("");
+  const [color, setColor] = useState("");
 
   if (!product) {
     return (
@@ -48,6 +52,21 @@ export default function StorefrontProductDetail({
         (product.categoryId ? p.categoryId === product.categoryId : true)
     )
     .slice(0, 10);
+
+  const variants = product.variants ?? [];
+  const needsSize = variants.some((v) => Boolean(v.size));
+  const needsColor = variants.some((v) => Boolean(v.color));
+  const selectedVariant =
+    variants.find(
+      (v) =>
+        (!needsSize || v.size === size) &&
+        (!needsColor || v.color === color) &&
+        (v.stock == null || v.stock > 0)
+    ) ?? null;
+  const needsVariant = variants.length > 0;
+  const variantReady =
+    !needsVariant ||
+    (( !needsSize || Boolean(size) ) && ( !needsColor || Boolean(color) ) && Boolean(selectedVariant));
 
   const hasPromo =
     product.promoPrice != null &&
@@ -121,13 +140,17 @@ export default function StorefrontProductDetail({
             {product.stock != null && product.stock > 0 && product.stock <= 5 && product.status !== "out_of_stock" && (
               <p className="text-sm font-medium text-amber-700">Plus que {product.stock} en stock — commandez vite.</p>
             )}
+            <VariantPicker product={product} size={size} color={color} onSize={setSize} onColor={setColor} />
+            {needsVariant && !variantReady && (
+              <p className="text-sm text-amber-700">Choisissez la taille et la couleur pour commander.</p>
+            )}
             <div className="flex flex-wrap gap-2">
             <Button
               size="lg"
               className="w-full sm:w-auto"
               style={{ backgroundColor: accent }}
-              disabled={product.status === "out_of_stock"}
-              onClick={() => sf.addToCart(product)}
+              disabled={product.status === "out_of_stock" || !variantReady}
+              onClick={() => sf.addToCart(product, { variantId: selectedVariant?.id, size, color })}
             >
               <ShoppingCart className="h-4 w-4 mr-2" />
               {product.status === "out_of_stock" ? "Rupture de stock" : "Ajouter au panier"}

@@ -82,11 +82,15 @@ export default function ProductCard({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            if ((product.variants?.length ?? 0) > 0 && href) {
+              window.location.href = href;
+              return;
+            }
             onAdd();
           }}
         >
           <ShoppingCart className="h-4 w-4 mr-1.5" />
-          Ajouter
+          {(product.variants?.length ?? 0) > 0 ? "Choisir" : "Ajouter"}
         </Button>
         {product.allowNegotiation && (
           <Button size="sm" variant="outline" asChild>

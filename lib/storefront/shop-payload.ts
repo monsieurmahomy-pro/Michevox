@@ -41,6 +41,15 @@ type ShopWithRelations = {
     category?: { id: string; name: string } | null;
     images?: { id: string; imageUrl: string }[];
     tags: { tag: { id: string; name: string; color: string } }[];
+    variants?: {
+      id: string;
+      size: string;
+      color: string;
+      sku: string | null;
+      stock: number | null;
+      imageUrl: string | null;
+      isActive: boolean;
+    }[];
   }[];
 };
 
@@ -90,6 +99,17 @@ export function toStorefrontShop(shop: ShopWithRelations): StorefrontShop {
       categoryName: p.category?.name ?? null,
       images: p.images ?? [],
       tags: p.tags.map((t) => t.tag),
+      variants: (p.variants ?? [])
+        .filter((v) => v.isActive)
+        .map((v) => ({
+          id: v.id,
+          size: v.size,
+          color: v.color,
+          sku: v.sku,
+          stock: v.stock,
+          imageUrl: v.imageUrl,
+          isActive: v.isActive,
+        })),
     })),
   };
 }
